@@ -245,6 +245,38 @@
     /* Popups Leaflet */
     .popup-content { font-family: inherit; font-size: 0.85rem; max-width: 270px; line-height: 1.4; }
 
+    /* Pin de géolocalisation / ville de référence */
+    .user-location-pin {
+      position: relative;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .user-location-dot {
+      width: 14px;
+      height: 14px;
+      background-color: #2563eb;
+      border: 2.5px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 6px rgba(37, 99, 235, 0.85);
+      z-index: 2;
+    }
+    .user-location-pulse {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background-color: rgba(37, 99, 235, 0.35);
+      animation: pulse-ring 1.8s infinite ease-out;
+      z-index: 1;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+
     @media (max-width: 850px) {
       header { padding: 8px 12px; }
       .header-main h1 { font-size: 0.95rem; }
@@ -310,10 +342,12 @@
     <button id="btn-near-me" class="btn-geo" onclick="toggleGeolocation()">
       📍 <span id="txt-near-me">Autour de moi</span>
     </button>
-    <select id="filter-radius" class="filter-control" style="display:none;" onchange="applyFilters()">
+    <select id="filter-radius" class="filter-control" style="display:none;">
+      <option value="0" id="opt-radius-0" style="display:none;">Ville exacte (0 km)</option>
       <option value="100">100 km</option>
       <option value="250" selected>250 km</option>
       <option value="500">500 km</option>
+      <option value="1000">1000 km</option>
     </select>
 
     <!-- Archives -->
@@ -388,6 +422,9 @@
         allSensei: "Tous les intervenants",
         allCities: "Toutes régions / villes",
         nearMe: "Autour de moi",
+        exactCity: "Ville exacte (0 km)",
+        userLocTitle: "📍 Votre position",
+        userLocRadius: "Rayon de recherche :",
         archivesLabel: "Inclure les archives",
         btnSubmit: "➕ Proposer",
         btnMap: "🗺️ Carte",
@@ -428,6 +465,9 @@
         allSensei: "All instructors",
         allCities: "All regions / cities",
         nearMe: "Near me",
+        exactCity: "Exact city (0 km)",
+        userLocTitle: "📍 Your location",
+        userLocRadius: "Search radius:",
         archivesLabel: "Include past events",
         btnSubmit: "➕ Submit",
         btnMap: "🗺️ Map",
@@ -464,6 +504,9 @@
 
     let currentLang = 'fr';
     let userLocation = null;
+    let cityCoordsMap = {}; // Stocke le centre géographique (lat/lng) de chaque ville
+    let userMarker = null;
+    let userRadiusCircle = null;
     let allSeminars = [];
     let markersMap = {};
     let markersLayer = L.layerGroup();
@@ -477,6 +520,65 @@
       attribution: '© OpenStreetMap'
     }).addTo(map);
     markersLayer.addTo(map);
+
+    // Mise à jour du pin de localisation (GPS ou Ville choisie) et du cercle de rayon
+    function updateReferenceMarker(refPoint, radiusKm, shouldFitBounds = false) {
+      if (userMarker) {
+        map.removeLayer(userMarker);
+        userMarker = null;
+      }
+      if (userRadiusCircle) {
+        map.removeLayer(userRadiusCircle);
+        userRadiusCircle = null;
+      }
+
+      if (!refPoint) return;
+
+      const t = i18n[currentLang];
+
+      const userIcon = L.divIcon({
+        className: 'user-location-wrapper',
+        html: `<div class="user-location-pin">
+                 <div class="user-location-pulse"></div>
+                 <div class="user-location-dot"></div>
+               </div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+
+      userMarker = L.marker([refPoint.lat, refPoint.lng], {
+        icon: userIcon,
+        zIndexOffset: 1000
+      }).addTo(map);
+
+      const popupLabel = refPoint.label || t.userLocTitle;
+      const radiusLine = radiusKm > 0 ? `<br>${t.userLocRadius} ${radiusKm} km` : '';
+
+      userMarker.bindPopup(
+        `<div class="popup-content">
+           <strong>${popupLabel}</strong>${radiusLine}
+         </div>`
+      );
+
+      if (radiusKm > 0) {
+        userRadiusCircle = L.circle([refPoint.lat, refPoint.lng], {
+          radius: radiusKm * 1000,
+          color: '#2563eb',
+          weight: 1.5,
+          opacity: 0.5,
+          fillColor: '#3b82f6',
+          fillOpacity: 0.08,
+          interactive: false
+        }).addTo(map);
+
+        if (shouldFitBounds) {
+          map.fitBounds(userRadiusCircle.getBounds(), { padding: [30, 30] });
+          userMarker.openPopup();
+        }
+      } else if (shouldFitBounds) {
+        map.flyTo([refPoint.lat, refPoint.lng], 11);
+      }
+    }
 
     // Fonction de calcul de la couleur selon l'échéance
     function getStageTimelineInfo(startDateStr, isPast, isReserved) {
@@ -588,12 +690,16 @@
     function toggleGeolocation() {
       const btn = document.getElementById('btn-near-me');
       const radiusSelect = document.getElementById('filter-radius');
+      const optZero = document.getElementById('opt-radius-0');
+      const citySelect = document.getElementById('filter-city');
 
       if (userLocation) {
         userLocation = null;
         btn.classList.remove('active');
-        radiusSelect.style.display = 'none';
-        applyFilters();
+        if (citySelect.value === 'ALL') {
+          radiusSelect.style.display = 'none';
+        }
+        applyFilters(false);
       } else {
         if (!navigator.geolocation) {
           alert(currentLang === 'fr' ? "Géolocalisation non supportée." : "Geolocation not supported.");
@@ -603,13 +709,44 @@
           pos => {
             userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             btn.classList.add('active');
+            // Réinitialise le filtre de ville pour éviter tout conflit avec la position GPS
+            citySelect.value = 'ALL';
+            optZero.style.display = 'none';
+            if (radiusSelect.value === '0') {
+              radiusSelect.value = '250';
+            }
             radiusSelect.style.display = 'inline-block';
-            applyFilters();
+            applyFilters(true);
           },
           () => {
             alert(currentLang === 'fr' ? "Impossible de récupérer votre position." : "Unable to retrieve your location.");
           }
         );
+      }
+    }
+
+    function onCityFilterChange() {
+      const citySelect = document.getElementById('filter-city');
+      const radiusSelect = document.getElementById('filter-radius');
+      const optZero = document.getElementById('opt-radius-0');
+      const btnNearMe = document.getElementById('btn-near-me');
+
+      if (citySelect.value !== 'ALL') {
+        // Si la géolocalisation GPS était active, on la désactive pour utiliser la ville comme point central
+        if (userLocation) {
+          userLocation = null;
+          btnNearMe.classList.remove('active');
+        }
+        optZero.style.display = 'block';
+        radiusSelect.value = '0';
+        radiusSelect.style.display = 'inline-block';
+        applyFilters(true);
+      } else {
+        optZero.style.display = 'none';
+        if (!userLocation) {
+          radiusSelect.style.display = 'none';
+        }
+        applyFilters(false);
       }
     }
 
@@ -654,6 +791,7 @@
       const months = new Set();
       const senseis = new Set();
       const cities = new Set();
+      const cityCoordsAccumulator = {};
 
       items.forEach(item => {
         if (item['Date Début'] && item['Date Début'].length >= 7) months.add(item['Date Début'].substring(0, 7));
@@ -661,7 +799,28 @@
           item['Intervenant (Sensei)'].split(',').forEach(s => senseis.add(s.trim()));
         }
         const lieu = [item['Ville'], item['Province / Région']].filter(Boolean).join(', ');
-        if (lieu) cities.add(lieu);
+        if (lieu) {
+          cities.add(lieu);
+          const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
+          const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
+          if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            if (!cityCoordsAccumulator[lieu]) {
+              cityCoordsAccumulator[lieu] = { sumLat: 0, sumLng: 0, count: 0 };
+            }
+            cityCoordsAccumulator[lieu].sumLat += lat;
+            cityCoordsAccumulator[lieu].sumLng += lng;
+            cityCoordsAccumulator[lieu].count += 1;
+          }
+        }
+      });
+
+      cityCoordsMap = {};
+      Object.keys(cityCoordsAccumulator).forEach(lieu => {
+        const acc = cityCoordsAccumulator[lieu];
+        cityCoordsMap[lieu] = {
+          lat: acc.sumLat / acc.count,
+          lng: acc.sumLng / acc.count
+        };
       });
 
       const t = i18n[currentLang];
@@ -734,7 +893,7 @@
       return { card, idEvent };
     }
 
-    function renderView(items) {
+    function renderView(items, activeRefPoint = null, activeRadiusKm = 0, centerOnRef = false) {
       markersLayer.clearLayers();
       markersMap = {};
       const sidebarContainer = document.getElementById('sidebar-seminar-list');
@@ -772,11 +931,16 @@
       if (items.length === 0) {
         sidebarContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">${t.noSeminar}</p>`;
         fullListContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">${t.noSeminar}</p>`;
+        updateReferenceMarker(activeRefPoint, activeRadiusKm, centerOnRef);
         return;
       }
 
       const bounds = [];
       const dojosGroups = {};
+
+      if (activeRefPoint) {
+        bounds.push([activeRefPoint.lat, activeRefPoint.lng]);
+      }
 
       items.forEach((item, index) => {
         const rawLat = (item['Latitude'] || '').toString().trim().replace(',', '.');
@@ -870,7 +1034,9 @@
         marker.bindPopup(popupHtml);
       });
 
-      if (bounds.length > 0 && !window.location.hash) {
+      updateReferenceMarker(activeRefPoint, activeRadiusKm, centerOnRef);
+
+      if (bounds.length > 0 && !window.location.hash && !centerOnRef) {
         map.fitBounds(bounds, { padding: [40, 40] });
       }
 
@@ -883,12 +1049,29 @@
       }
     }
 
-    function applyFilters() {
+    function applyFilters(centerOnRef = false) {
+      const t = i18n[currentLang];
       const month = document.getElementById('filter-month').value;
       const sensei = document.getElementById('filter-sensei').value;
       const city = document.getElementById('filter-city').value;
       const includeArchives = document.getElementById('check-archives').checked;
-      const radiusKm = parseFloat(document.getElementById('filter-radius').value);
+      const radiusKm = parseFloat(document.getElementById('filter-radius').value) || 0;
+
+      // Détermination du point de référence géographique (GPS utilisateur OU ville choisie)
+      let activeRefPoint = null;
+      if (userLocation) {
+        activeRefPoint = {
+          lat: userLocation.lat,
+          lng: userLocation.lng,
+          label: t.userLocTitle
+        };
+      } else if (city !== 'ALL' && cityCoordsMap[city]) {
+        activeRefPoint = {
+          lat: cityCoordsMap[city].lat,
+          lng: cityCoordsMap[city].lng,
+          label: `📍 ${city}`
+        };
+      }
 
       const filtered = allSeminars.filter(item => {
         const status = (item['Statut'] || '').trim().toLowerCase();
@@ -902,25 +1085,39 @@
         const matchMonth = month === 'ALL' || ym === month;
         const matchSensei = sensei === 'ALL' || (item['Intervenant (Sensei)'] && item['Intervenant (Sensei)'].includes(sensei));
         const lieu = [item['Ville'], item['Province / Région']].filter(Boolean).join(', ');
-        const matchCity = city === 'ALL' || lieu === city;
 
-        let matchGeo = true;
+        let matchLocation = true;
         if (userLocation) {
           const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
           const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
           if (!isNaN(lat) && !isNaN(lng)) {
             const dist = getDistanceFromLatLonInKm(userLocation.lat, userLocation.lng, lat, lng);
-            matchGeo = dist <= radiusKm;
+            matchLocation = dist <= radiusKm;
           } else {
-            matchGeo = false;
+            matchLocation = false;
+          }
+        } else if (city !== 'ALL') {
+          if (radiusKm === 0) {
+            matchLocation = lieu === city;
+          } else if (activeRefPoint) {
+            const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
+            const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
+            if (!isNaN(lat) && !isNaN(lng)) {
+              const dist = getDistanceFromLatLonInKm(activeRefPoint.lat, activeRefPoint.lng, lat, lng);
+              matchLocation = dist <= radiusKm;
+            } else {
+              matchLocation = lieu === city;
+            }
+          } else {
+            matchLocation = lieu === city;
           }
         }
 
-        return matchMonth && matchSensei && matchCity && matchGeo;
+        return matchMonth && matchSensei && matchLocation;
       });
 
       filtered.sort((a, b) => (a['Date Début'] || '').localeCompare(b['Date Début'] || ''));
-      renderView(filtered);
+      renderView(filtered, activeRefPoint, radiusKm, centerOnRef);
     }
 
     function toggleLanguage() {
@@ -932,6 +1129,7 @@
       document.getElementById('txt-credit-dev').textContent = t.creditDev;
       document.getElementById('txt-filter-label').textContent = t.filterLabel;
       document.getElementById('txt-near-me').textContent = t.nearMe;
+      document.getElementById('opt-radius-0').textContent = t.exactCity;
       document.getElementById('txt-archives-label').textContent = t.archivesLabel;
       document.getElementById('btn-submit-action').textContent = t.btnSubmit;
       document.getElementById('btn-map').textContent = t.btnMap;
@@ -956,7 +1154,7 @@
         return s === 'publié' || s.includes('réserv');
       });
       populateDropdowns(activeSeminars);
-      applyFilters();
+      applyFilters(false);
     }
 
     const btnMap = document.getElementById('btn-map');
@@ -988,12 +1186,13 @@
       setActiveView(btnCalendar, viewCal);
       if (!calendar) initCalendar();
       calendar.updateSize();
-      applyFilters();
+      applyFilters(false);
     });
 
-    document.getElementById('filter-month').addEventListener('change', applyFilters);
-    document.getElementById('filter-sensei').addEventListener('change', applyFilters);
-    document.getElementById('filter-city').addEventListener('change', applyFilters);
+    document.getElementById('filter-month').addEventListener('change', () => applyFilters(false));
+    document.getElementById('filter-sensei').addEventListener('change', () => applyFilters(false));
+    document.getElementById('filter-city').addEventListener('change', onCityFilterChange);
+    document.getElementById('filter-radius').addEventListener('change', () => applyFilters(true));
 
     const loadTimeout = setTimeout(() => {
       if (!dataLoaded) {
@@ -1016,7 +1215,7 @@
           return s === 'publié' || s.includes('réserv');
         });
         populateDropdowns(activeSeminars);
-        applyFilters();
+        applyFilters(false);
       },
       error: function() {
         dataLoaded = true;
