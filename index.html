@@ -392,7 +392,7 @@
     <select id="filter-sensei"><option value="ALL">Tous les intervenants</option></select>
     <select id="filter-city"><option value="ALL">Toutes régions / villes</option></select>
 
-    <!-- Bascule Géolocalisation (2500 km) / Carte globale (25 000 km) -->
+    <!-- Bascule Géolocalisation (15 000 km par défaut à l'ouverture / 2500 km local) -->
     <button type="button" id="btn-near-me" class="btn-geo" onclick="toggleGeolocation()">
       <span id="txt-near-me">📍 Autour de moi</span>
     </button>
@@ -402,12 +402,10 @@
       <option value="250">250 km</option>
       <option value="500">500 km</option>
       <option value="1000">1000 km</option>
-      <option value="2500" selected>2500 km</option>
+      <option value="2500">2500 km</option>
       <option value="5000">5000 km</option>
       <option value="10000">10 000 km</option>
-      <option value="15000">15 000 km</option>
-      <option value="20000">20 000 km</option>
-      <option value="25000">25 000 km</option>
+      <option value="15000" selected>15 000 km</option>
     </select>
 
     <!-- Archives -->
@@ -647,7 +645,7 @@
       const radiusVal = parseFloat(document.getElementById('filter-radius').value) || 0;
       if (isLocating) {
         btnText.textContent = t.locating;
-      } else if (userLocation && radiusVal < 25000) {
+      } else if (userLocation && radiusVal < 15000) {
         btnText.textContent = t.wholeMap;
       } else {
         btnText.textContent = t.nearMe;
@@ -696,7 +694,6 @@
         if (shouldFitBounds) {
           map.invalidateSize();
           map.setView([refPoint.lat, refPoint.lng], 3);
-          userMarker.openPopup();
         }
       } else if (radiusKm > 0) {
         userRadiusCircle = L.circle([refPoint.lat, refPoint.lng], {
@@ -825,6 +822,50 @@
       });
     }
 
+    function initDefaultGeolocation() {
+      const btn = document.getElementById('btn-near-me');
+      const radiusSelect = document.getElementById('filter-radius');
+      const optZero = document.getElementById('opt-radius-0');
+      const citySelect = document.getElementById('filter-city');
+
+      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        applyFilters(false);
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        applyFilters(false);
+        return;
+      }
+
+      isLocating = true;
+      updateGeoButtonLabel();
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          isLocating = false;
+          userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          btn.classList.add('active');
+          citySelect.value = 'ALL';
+          optZero.style.display = 'none';
+          radiusSelect.value = '15000';
+          radiusSelect.style.display = 'inline-block';
+          updateGeoButtonLabel();
+          applyFilters(true);
+        },
+        () => {
+          isLocating = false;
+          updateGeoButtonLabel();
+          applyFilters(false);
+        },
+        {
+          enableHighAccuracy: false,
+          timeout: 8000,
+          maximumAge: 300000
+        }
+      );
+    }
+
     function toggleGeolocation() {
       if (isLocating) return;
 
@@ -834,14 +875,14 @@
       const optZero = document.getElementById('opt-radius-0');
       const citySelect = document.getElementById('filter-city');
 
-      // Bascule entre 2500 km ("Autour de moi") et 25 000 km ("Carte")
+      // Bascule entre 15 000 km ("Autour de moi") et 2500 km ("Carte")
       if (userLocation) {
-        const currentRadius = parseFloat(radiusSelect.value) || 2500;
-        if (currentRadius < 25000) {
-          radiusSelect.value = '25000';
-          btn.classList.remove('active');
-        } else {
+        const currentRadius = parseFloat(radiusSelect.value) || 15000;
+        if (currentRadius >= 15000) {
           radiusSelect.value = '2500';
+          btn.classList.add('active');
+        } else {
+          radiusSelect.value = '15000';
           btn.classList.add('active');
         }
         updateGeoButtonLabel();
@@ -869,7 +910,7 @@
           btn.classList.add('active');
           citySelect.value = 'ALL';
           optZero.style.display = 'none';
-          radiusSelect.value = '2500';
+          radiusSelect.value = '15000';
           radiusSelect.style.display = 'inline-block';
           updateGeoButtonLabel();
           applyFilters(true);
@@ -1262,23 +1303,17 @@
 
         let matchLocation = true;
         if (userLocation) {
-          if (radiusKm >= 25000) {
-            matchLocation = true;
+          const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
+          const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
+          if (!isNaN(lat) && !isNaN(lng)) {
+            const dist = getDistanceFromLatLonInKm(userLocation.lat, userLocation.lng, lat, lng);
+            matchLocation = dist <= radiusKm;
           } else {
-            const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
-            const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
-            if (!isNaN(lat) && !isNaN(lng)) {
-              const dist = getDistanceFromLatLonInKm(userLocation.lat, userLocation.lng, lat, lng);
-              matchLocation = dist <= radiusKm;
-            } else {
-              matchLocation = false;
-            }
+            matchLocation = false;
           }
         } else if (city !== 'ALL') {
           if (radiusKm === 0) {
             matchLocation = lieu === city;
-          } else if (radiusKm >= 25000) {
-            matchLocation = true;
           } else if (activeRefPoint) {
             const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
             const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
@@ -1304,11 +1339,7 @@
       const btn = document.getElementById('btn-near-me');
       const radiusVal = parseFloat(document.getElementById('filter-radius').value) || 0;
       if (userLocation) {
-        if (radiusVal >= 25000) {
-          btn.classList.remove('active');
-        } else {
-          btn.classList.add('active');
-        }
+        btn.classList.add('active');
         updateGeoButtonLabel();
       }
       applyFilters(true);
@@ -1409,7 +1440,7 @@
           return s === 'publié' || s.includes('réserv');
         });
         populateDropdowns(activeSeminars);
-        applyFilters(false);
+        initDefaultGeolocation();
       },
       error: function() {
         dataLoaded = true;
