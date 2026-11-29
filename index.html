@@ -86,14 +86,42 @@
       z-index: 10;
       flex-shrink: 0;
     }
-    select, .filter-control {
+    select, .filter-control, .searchable-input {
       padding: 6px 10px;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 0.85rem;
       background: #fff;
       outline: none;
+      color: var(--text);
     }
+
+    .searchable-wrapper {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .searchable-input {
+      padding-right: 24px;
+      width: 195px;
+    }
+    .searchable-input:focus {
+      border-color: var(--accent);
+    }
+    .clear-input-btn {
+      position: absolute;
+      right: 6px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      padding: 2px 4px;
+      line-height: 1;
+    }
+    .clear-input-btn:hover { color: var(--primary); }
 
     .btn-geo {
       display: inline-flex;
@@ -329,12 +357,16 @@
       .header-credit { font-size: 0.72rem; }
       #filter-bar { padding: 8px 10px; gap: 6px; }
       #filter-bar > label:first-child { display: none; }
-      #filter-month, #filter-sensei, #filter-city {
+      #filter-month, .searchable-wrapper {
         flex: 1 1 calc(33.33% - 6px);
         min-width: 90px;
+      }
+      #filter-month, .searchable-input {
+        width: 100%;
         font-size: 0.78rem;
         padding: 6px;
       }
+      .searchable-input { padding-right: 22px; }
       #desktop-sidebar { display: none; }
       .action-group { margin-left: 0; width: 100%; justify-content: space-between; }
       .view-toggles { width: 100%; }
@@ -389,8 +421,20 @@
   <div id="filter-bar">
     <label><strong id="txt-filter-label">Filtrer :</strong></label>
     <select id="filter-month"><option value="ALL">Tous les mois</option></select>
-    <select id="filter-sensei"><option value="ALL">Tous les intervenants</option></select>
-    <select id="filter-city"><option value="ALL">Toutes régions / villes</option></select>
+
+    <!-- Champ combiné liste déroulante + saisie 3 lettres pour les intervenants -->
+    <div class="searchable-wrapper">
+      <input type="text" id="filter-sensei" class="searchable-input" list="sensei-datalist" placeholder="Tous les intervenants" autocomplete="off" />
+      <button type="button" id="clear-sensei" class="clear-input-btn" title="Effacer" onclick="clearSearchFilter('filter-sensei')">✕</button>
+      <datalist id="sensei-datalist"></datalist>
+    </div>
+
+    <!-- Champ combiné liste déroulante + saisie 3 lettres pour les villes -->
+    <div class="searchable-wrapper">
+      <input type="text" id="filter-city" class="searchable-input" list="city-datalist" placeholder="Toutes régions / villes" autocomplete="off" />
+      <button type="button" id="clear-city" class="clear-input-btn" title="Effacer" onclick="clearSearchFilter('filter-city')">✕</button>
+      <datalist id="city-datalist"></datalist>
+    </div>
 
     <!-- Géolocalisation ("Ma position", repli sur Lesneven 15 000 km si position bloquée) -->
     <button type="button" id="btn-near-me" class="btn-geo" onclick="toggleGeolocation()">
@@ -481,8 +525,8 @@
         creditDev: "Développé par",
         filterLabel: "Filtrer :",
         allMonths: "Tous les mois",
-        allSensei: "Tous les intervenants",
-        allCities: "Toutes régions / villes",
+        allSensei: "Intervenant (3+ lettres)...",
+        allCities: "Ville / région (3+ lettres)...",
         nearMe: "📍 Ma position",
         locating: "⏳ Localisation...",
         wholeMap: "🌍 Carte",
@@ -490,10 +534,6 @@
         userLocTitle: "📍 Ma position",
         lesnevenFallbackTitle: "📍 Lesneven, Bretagne (position par défaut)",
         userLocRadius: "Rayon de recherche :",
-        geoDenied: "Accès à la position refusé. Position réglée sur Lesneven par défaut.",
-        geoUnavailable: "Position GPS indisponible. Position réglée sur Lesneven par défaut.",
-        geoTimeout: "Délai dépassé pour la détection GPS. Position réglée sur Lesneven par défaut.",
-        geoHttps: "Géolocalisation bloquée hors HTTPS. Position réglée sur Lesneven par défaut.",
         archivesLabel: "Inclure les archives",
         btnSubmit: "➕ Proposer",
         btnMap: "🗺️ Carte",
@@ -531,8 +571,8 @@
         creditDev: "Developed by",
         filterLabel: "Filter:",
         allMonths: "All months",
-        allSensei: "All instructors",
-        allCities: "All regions / cities",
+        allSensei: "Instructor (3+ letters)...",
+        allCities: "City / region (3+ letters)...",
         nearMe: "📍 My location",
         locating: "⏳ Locating...",
         wholeMap: "🌍 Map",
@@ -540,10 +580,6 @@
         userLocTitle: "📍 My location",
         lesnevenFallbackTitle: "📍 Lesneven, Brittany (default location)",
         userLocRadius: "Search radius:",
-        geoDenied: "Location access denied. Defaulting to Lesneven, Brittany.",
-        geoUnavailable: "GPS location unavailable. Defaulting to Lesneven, Brittany.",
-        geoTimeout: "Location request timed out. Defaulting to Lesneven, Brittany.",
-        geoHttps: "Geolocation requires HTTPS. Defaulting to Lesneven, Brittany.",
         archivesLabel: "Include past events",
         btnSubmit: "➕ Submit",
         btnMap: "🗺️ Map",
@@ -582,12 +618,24 @@
     let userLocation = null;
     let isLocating = false;
     let cityCoordsMap = {};
+    let knownSenseis = new Set();
+    let knownCities = new Set();
     let userMarker = null;
     let userRadiusCircle = null;
     let allSeminars = [];
     let markersMap = {};
     let calendar = null;
     let dataLoaded = false;
+
+    // Normalise les chaînes pour comparer sans tenir compte des accents ni des majuscules
+    function normalizeText(str) {
+      return (str || '')
+        .toString()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    }
 
     // Initialisation Carte Leaflet
     const map = L.map('map', {
@@ -661,11 +709,12 @@
       const btn = document.getElementById('btn-near-me');
       const radiusSelect = document.getElementById('filter-radius');
       const optZero = document.getElementById('opt-radius-0');
-      const citySelect = document.getElementById('filter-city');
+      const cityInput = document.getElementById('filter-city');
 
       userLocation = { ...LESNEVEN_FALLBACK_COORDS };
       btn.classList.add('active');
-      citySelect.value = 'ALL';
+      cityInput.value = '';
+      document.getElementById('clear-city').style.display = 'none';
       optZero.style.display = 'none';
       radiusSelect.value = '15000';
       radiusSelect.style.display = 'inline-block';
@@ -847,7 +896,7 @@
       const btn = document.getElementById('btn-near-me');
       const radiusSelect = document.getElementById('filter-radius');
       const optZero = document.getElementById('opt-radius-0');
-      const citySelect = document.getElementById('filter-city');
+      const cityInput = document.getElementById('filter-city');
 
       if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
         applyLesnevenFallback(true);
@@ -867,7 +916,8 @@
           isLocating = false;
           userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, isFallback: false };
           btn.classList.add('active');
-          citySelect.value = 'ALL';
+          cityInput.value = '';
+          document.getElementById('clear-city').style.display = 'none';
           optZero.style.display = 'none';
           radiusSelect.value = '15000';
           radiusSelect.style.display = 'inline-block';
@@ -892,9 +942,8 @@
       const btn = document.getElementById('btn-near-me');
       const radiusSelect = document.getElementById('filter-radius');
       const optZero = document.getElementById('opt-radius-0');
-      const citySelect = document.getElementById('filter-city');
+      const cityInput = document.getElementById('filter-city');
 
-      // Si on est déjà géolocalisé (réel) : bascule entre 15 000 km et 2500 km
       if (userLocation && !userLocation.isFallback) {
         const currentRadius = parseFloat(radiusSelect.value) || 15000;
         if (currentRadius >= 15000) {
@@ -926,7 +975,8 @@
           isLocating = false;
           userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, isFallback: false };
           btn.classList.add('active');
-          citySelect.value = 'ALL';
+          cityInput.value = '';
+          document.getElementById('clear-city').style.display = 'none';
           optZero.style.display = 'none';
           radiusSelect.value = '15000';
           radiusSelect.style.display = 'inline-block';
@@ -945,23 +995,59 @@
       );
     }
 
-    function onCityFilterChange() {
-      const citySelect = document.getElementById('filter-city');
+    // Gestion de la saisie (3+ lettres ou sélection dans la liste) et du bouton effacer
+    function clearSearchFilter(inputId) {
+      const input = document.getElementById(inputId);
+      input.value = '';
+      if (inputId === 'filter-sensei') {
+        document.getElementById('clear-sensei').style.display = 'none';
+        applyFilters(false);
+      } else if (inputId === 'filter-city') {
+        document.getElementById('clear-city').style.display = 'none';
+        onCityFilterInput();
+      }
+    }
+
+    function onSenseiFilterInput() {
+      const input = document.getElementById('filter-sensei');
+      const val = input.value.trim();
+      document.getElementById('clear-sensei').style.display = val.length > 0 ? 'block' : 'none';
+
+      // Applique le filtre dès que l'utilisateur a tapé au moins 3 lettres, sélectionné une option exacte ou vidé le champ
+      if (val.length === 0 || val.length >= 3 || knownSenseis.has(val)) {
+        applyFilters(false);
+      }
+    }
+
+    function onCityFilterInput() {
+      const cityInput = document.getElementById('filter-city');
       const radiusSelect = document.getElementById('filter-radius');
       const optZero = document.getElementById('opt-radius-0');
       const btnNearMe = document.getElementById('btn-near-me');
 
-      if (citySelect.value !== 'ALL') {
+      const val = cityInput.value.trim();
+      document.getElementById('clear-city').style.display = val.length > 0 ? 'block' : 'none';
+
+      const isExactCity = knownCities.has(val);
+      const isActiveQuery = isExactCity || val.length >= 3;
+
+      if (isActiveQuery) {
         if (userLocation) {
           userLocation = null;
           btnNearMe.classList.remove('active');
           updateGeoButtonLabel();
         }
-        optZero.style.display = 'block';
-        radiusSelect.value = '0';
-        radiusSelect.style.display = 'inline-block';
-        applyFilters(true);
-      } else {
+        if (isExactCity) {
+          optZero.style.display = 'block';
+          radiusSelect.value = '0';
+          radiusSelect.style.display = 'inline-block';
+          applyFilters(true);
+        } else {
+          optZero.style.display = 'none';
+          radiusSelect.style.display = 'none';
+          applyFilters(false);
+        }
+      } else if (val.length === 0) {
         optZero.style.display = 'none';
         if (!userLocation) {
           radiusSelect.style.display = 'none';
@@ -1001,26 +1087,26 @@
 
     function populateDropdowns(items) {
       const monthSelect = document.getElementById('filter-month');
-      const senseiSelect = document.getElementById('filter-sensei');
-      const citySelect = document.getElementById('filter-city');
+      const senseiDatalist = document.getElementById('sensei-datalist');
+      const cityDatalist = document.getElementById('city-datalist');
+      const senseiInput = document.getElementById('filter-sensei');
+      const cityInput = document.getElementById('filter-city');
 
       const savedMonth = monthSelect.value;
-      const savedSensei = senseiSelect.value;
-      const savedCity = citySelect.value;
 
       const months = new Set();
-      const senseis = new Set();
-      const cities = new Set();
+      knownSenseis = new Set();
+      knownCities = new Set();
       const cityCoordsAccumulator = {};
 
       items.forEach(item => {
         if (item['Date Début'] && item['Date Début'].length >= 7) months.add(item['Date Début'].substring(0, 7));
         if (item['Intervenant (Sensei)'] && item['Intervenant (Sensei)'].trim() !== '') {
-          item['Intervenant (Sensei)'].split(',').forEach(s => senseis.add(s.trim()));
+          item['Intervenant (Sensei)'].split(',').forEach(s => knownSenseis.add(s.trim()));
         }
         const lieu = [item['Ville'], item['Province / Région']].filter(Boolean).join(', ');
         if (lieu) {
-          cities.add(lieu);
+          knownCities.add(lieu);
           const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
           const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
           if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
@@ -1053,25 +1139,23 @@
         monthSelect.appendChild(opt);
       });
 
-      senseiSelect.innerHTML = `<option value="ALL">${t.allSensei}</option>`;
-      Array.from(senseis).sort((a,b) => a.localeCompare(b, currentLang)).forEach(s => {
+      senseiInput.placeholder = t.allSensei;
+      senseiDatalist.innerHTML = '';
+      Array.from(knownSenseis).sort((a,b) => a.localeCompare(b, currentLang)).forEach(s => {
         const opt = document.createElement('option');
         opt.value = s;
-        opt.textContent = s;
-        senseiSelect.appendChild(opt);
+        senseiDatalist.appendChild(opt);
       });
 
-      citySelect.innerHTML = `<option value="ALL">${t.allCities}</option>`;
-      Array.from(cities).sort((a,b) => a.localeCompare(b, currentLang)).forEach(c => {
+      cityInput.placeholder = t.allCities;
+      cityDatalist.innerHTML = '';
+      Array.from(knownCities).sort((a,b) => a.localeCompare(b, currentLang)).forEach(c => {
         const opt = document.createElement('option');
         opt.value = c;
-        opt.textContent = c;
-        citySelect.appendChild(opt);
+        cityDatalist.appendChild(opt);
       });
 
       if (Array.from(monthSelect.options).some(o => o.value === savedMonth)) monthSelect.value = savedMonth;
-      if (Array.from(senseiSelect.options).some(o => o.value === savedSensei)) senseiSelect.value = savedSensei;
-      if (Array.from(citySelect.options).some(o => o.value === savedCity)) citySelect.value = savedCity;
     }
 
     function createCardElement(item, index) {
@@ -1279,10 +1363,14 @@
     function applyFilters(centerOnRef = false) {
       const t = i18n[currentLang];
       const month = document.getElementById('filter-month').value;
-      const sensei = document.getElementById('filter-sensei').value;
-      const city = document.getElementById('filter-city').value;
+      const senseiRaw = document.getElementById('filter-sensei').value.trim();
+      const cityRaw = document.getElementById('filter-city').value.trim();
       const includeArchives = document.getElementById('check-archives').checked;
       const radiusKm = parseFloat(document.getElementById('filter-radius').value) || 0;
+
+      const senseiNorm = normalizeText(senseiRaw);
+      const cityNorm = normalizeText(cityRaw);
+      const isExactCity = knownCities.has(cityRaw);
 
       let activeRefPoint = null;
       if (userLocation) {
@@ -1291,11 +1379,11 @@
           lng: userLocation.lng,
           label: userLocation.isFallback ? t.lesnevenFallbackTitle : t.userLocTitle
         };
-      } else if (city !== 'ALL' && cityCoordsMap[city]) {
+      } else if (isExactCity && cityCoordsMap[cityRaw]) {
         activeRefPoint = {
-          lat: cityCoordsMap[city].lat,
-          lng: cityCoordsMap[city].lng,
-          label: `📍 ${city}`
+          lat: cityCoordsMap[cityRaw].lat,
+          lng: cityCoordsMap[cityRaw].lng,
+          label: `📍 ${cityRaw}`
         };
       }
 
@@ -1309,8 +1397,14 @@
 
         const ym = (item['Date Début'] || '').substring(0, 7);
         const matchMonth = month === 'ALL' || ym === month;
-        const matchSensei = sensei === 'ALL' || (item['Intervenant (Sensei)'] && item['Intervenant (Sensei)'].includes(sensei));
+
+        const itemSenseiNorm = normalizeText(item['Intervenant (Sensei)']);
+        const matchSensei = senseiNorm.length < 3 && !knownSenseis.has(senseiRaw)
+          ? true
+          : itemSenseiNorm.includes(senseiNorm);
+
         const lieu = [item['Ville'], item['Province / Région']].filter(Boolean).join(', ');
+        const lieuNorm = normalizeText(lieu);
 
         let matchLocation = true;
         if (userLocation) {
@@ -1322,9 +1416,9 @@
           } else {
             matchLocation = false;
           }
-        } else if (city !== 'ALL') {
+        } else if (isExactCity) {
           if (radiusKm === 0) {
-            matchLocation = lieu === city;
+            matchLocation = lieu === cityRaw;
           } else if (activeRefPoint) {
             const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
             const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
@@ -1332,11 +1426,13 @@
               const dist = getDistanceFromLatLonInKm(activeRefPoint.lat, activeRefPoint.lng, lat, lng);
               matchLocation = dist <= radiusKm;
             } else {
-              matchLocation = lieu === city;
+              matchLocation = lieu === cityRaw;
             }
           } else {
-            matchLocation = lieu === city;
+            matchLocation = lieu === cityRaw;
           }
+        } else if (cityNorm.length >= 3) {
+          matchLocation = lieuNorm.includes(cityNorm);
         }
 
         return matchMonth && matchSensei && matchLocation;
@@ -1425,8 +1521,8 @@
     });
 
     document.getElementById('filter-month').addEventListener('change', () => applyFilters(false));
-    document.getElementById('filter-sensei').addEventListener('change', () => applyFilters(false));
-    document.getElementById('filter-city').addEventListener('change', onCityFilterChange);
+    document.getElementById('filter-sensei').addEventListener('input', onSenseiFilterInput);
+    document.getElementById('filter-city').addEventListener('input', onCityFilterInput);
     document.getElementById('filter-radius').addEventListener('change', onRadiusChange);
 
     const loadTimeout = setTimeout(() => {
