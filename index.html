@@ -392,9 +392,9 @@
     <select id="filter-sensei"><option value="ALL">Tous les intervenants</option></select>
     <select id="filter-city"><option value="ALL">Toutes régions / villes</option></select>
 
-    <!-- Bascule Géolocalisation (15 000 km par défaut à l'ouverture / 2500 km local) -->
+    <!-- Géolocalisation ("Ma position", repli sur Paris 15 000 km si position bloquée) -->
     <button type="button" id="btn-near-me" class="btn-geo" onclick="toggleGeolocation()">
-      <span id="txt-near-me">📍 Autour de moi</span>
+      <span id="txt-near-me">📍 Ma position</span>
     </button>
     <select id="filter-radius" class="filter-control" style="display:none;">
       <option value="0" id="opt-radius-0" style="display:none;">Ville exacte (0 km)</option>
@@ -460,6 +460,8 @@
   <script>
     const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTVMwEz1lYueWe_Bkc8EPwVhoyhyIg3CxkFgsGZLSt9QoIBm5h2pZuU3s_GAgCBje0QUsriGq4B8mul/pub?gid=0&single=true&output=csv";
 
+    const PARIS_FALLBACK_COORDS = { lat: 48.8566, lng: 2.3522, isFallback: true };
+
     const US_STATES = new Set([
       'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
       'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
@@ -480,16 +482,17 @@
         allMonths: "Tous les mois",
         allSensei: "Tous les intervenants",
         allCities: "Toutes régions / villes",
-        nearMe: "📍 Autour de moi",
+        nearMe: "📍 Ma position",
         locating: "⏳ Localisation...",
         wholeMap: "🌍 Carte",
         exactCity: "Ville exacte (0 km)",
-        userLocTitle: "📍 Votre position",
+        userLocTitle: "📍 Ma position",
+        parisFallbackTitle: "📍 Paris (position par défaut)",
         userLocRadius: "Rayon de recherche :",
-        geoDenied: "Accès à la position refusé. Vérifiez les autorisations de localisation dans les réglages de votre téléphone/navigateur.",
-        geoUnavailable: "Position GPS indisponible pour le moment.",
-        geoTimeout: "Délai dépassé pour la détection GPS. Réessayez à l'extérieur ou avec le Wi-Fi activé.",
-        geoHttps: "La géolocalisation mobile nécessite une connexion sécurisée (HTTPS).",
+        geoDenied: "Accès à la position refusé. Position réglée sur Paris par défaut.",
+        geoUnavailable: "Position GPS indisponible. Position réglée sur Paris par défaut.",
+        geoTimeout: "Délai dépassé pour la détection GPS. Position réglée sur Paris par défaut.",
+        geoHttps: "Géolocalisation bloquée hors HTTPS. Position réglée sur Paris par défaut.",
         archivesLabel: "Inclure les archives",
         btnSubmit: "➕ Proposer",
         btnMap: "🗺️ Carte",
@@ -529,16 +532,17 @@
         allMonths: "All months",
         allSensei: "All instructors",
         allCities: "All regions / cities",
-        nearMe: "📍 Near me",
+        nearMe: "📍 My location",
         locating: "⏳ Locating...",
         wholeMap: "🌍 Map",
         exactCity: "Exact city (0 km)",
-        userLocTitle: "📍 Your location",
+        userLocTitle: "📍 My location",
+        parisFallbackTitle: "📍 Paris (default location)",
         userLocRadius: "Search radius:",
-        geoDenied: "Location access denied. Please enable location permissions in your browser/device settings.",
-        geoUnavailable: "GPS location is currently unavailable.",
-        geoTimeout: "Location request timed out. Try again with Wi-Fi or GPS enabled.",
-        geoHttps: "Mobile geolocation requires a secure HTTPS connection.",
+        geoDenied: "Location access denied. Defaulting to Paris.",
+        geoUnavailable: "GPS location unavailable. Defaulting to Paris.",
+        geoTimeout: "Location request timed out. Defaulting to Paris.",
+        geoHttps: "Geolocation requires HTTPS. Defaulting to Paris.",
         archivesLabel: "Include past events",
         btnSubmit: "➕ Submit",
         btnMap: "🗺️ Map",
@@ -587,14 +591,14 @@
     // Initialisation Carte Leaflet
     const map = L.map('map', {
       minZoom: 3
-    }).setView([42, -35], 3);
+    }).setView([PARIS_FALLBACK_COORDS.lat, PARIS_FALLBACK_COORDS.lng], 3);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap'
     }).addTo(map);
 
-    // Groupe de clusters régionaux : regroupe les villes proches à grande échelle et laisse chaque dojo s'afficher dès le zoom 11
+    // Groupe de clusters régionaux
     const markersLayer = L.markerClusterGroup({
       maxClusterRadius: 48,
       disableClusteringAtZoom: 11,
@@ -645,11 +649,27 @@
       const radiusVal = parseFloat(document.getElementById('filter-radius').value) || 0;
       if (isLocating) {
         btnText.textContent = t.locating;
-      } else if (userLocation && radiusVal < 15000) {
+      } else if (userLocation && !userLocation.isFallback && radiusVal < 15000) {
         btnText.textContent = t.wholeMap;
       } else {
         btnText.textContent = t.nearMe;
       }
+    }
+
+    function applyParisFallback(shouldCenter = true) {
+      const btn = document.getElementById('btn-near-me');
+      const radiusSelect = document.getElementById('filter-radius');
+      const optZero = document.getElementById('opt-radius-0');
+      const citySelect = document.getElementById('filter-city');
+
+      userLocation = { ...PARIS_FALLBACK_COORDS };
+      btn.classList.add('active');
+      citySelect.value = 'ALL';
+      optZero.style.display = 'none';
+      radiusSelect.value = '15000';
+      radiusSelect.style.display = 'inline-block';
+      updateGeoButtonLabel();
+      applyFilters(shouldCenter);
     }
 
     function updateReferenceMarker(refPoint, radiusKm, shouldFitBounds = false) {
@@ -829,12 +849,12 @@
       const citySelect = document.getElementById('filter-city');
 
       if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-        applyFilters(false);
+        applyParisFallback(true);
         return;
       }
 
       if (!navigator.geolocation) {
-        applyFilters(false);
+        applyParisFallback(true);
         return;
       }
 
@@ -844,7 +864,7 @@
       navigator.geolocation.getCurrentPosition(
         pos => {
           isLocating = false;
-          userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, isFallback: false };
           btn.classList.add('active');
           citySelect.value = 'ALL';
           optZero.style.display = 'none';
@@ -855,8 +875,7 @@
         },
         () => {
           isLocating = false;
-          updateGeoButtonLabel();
-          applyFilters(false);
+          applyParisFallback(true);
         },
         {
           enableHighAccuracy: false,
@@ -869,34 +888,32 @@
     function toggleGeolocation() {
       if (isLocating) return;
 
-      const t = i18n[currentLang];
       const btn = document.getElementById('btn-near-me');
       const radiusSelect = document.getElementById('filter-radius');
       const optZero = document.getElementById('opt-radius-0');
       const citySelect = document.getElementById('filter-city');
 
-      // Bascule entre 15 000 km ("Autour de moi") et 2500 km ("Carte")
-      if (userLocation) {
+      // Si on est déjà géolocalisé (réel) : bascule entre 15 000 km et 2500 km
+      if (userLocation && !userLocation.isFallback) {
         const currentRadius = parseFloat(radiusSelect.value) || 15000;
         if (currentRadius >= 15000) {
           radiusSelect.value = '2500';
-          btn.classList.add('active');
         } else {
           radiusSelect.value = '15000';
-          btn.classList.add('active');
         }
+        btn.classList.add('active');
         updateGeoButtonLabel();
         applyFilters(true);
         return;
       }
 
       if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-        alert(t.geoHttps);
+        applyParisFallback(true);
         return;
       }
 
       if (!navigator.geolocation) {
-        alert(t.geoUnavailable);
+        applyParisFallback(true);
         return;
       }
 
@@ -906,7 +923,7 @@
       navigator.geolocation.getCurrentPosition(
         pos => {
           isLocating = false;
-          userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, isFallback: false };
           btn.classList.add('active');
           citySelect.value = 'ALL';
           optZero.style.display = 'none';
@@ -915,16 +932,9 @@
           updateGeoButtonLabel();
           applyFilters(true);
         },
-        err => {
+        () => {
           isLocating = false;
-          updateGeoButtonLabel();
-          if (err.code === 1) {
-            alert(t.geoDenied);
-          } else if (err.code === 3) {
-            alert(t.geoTimeout);
-          } else {
-            alert(t.geoUnavailable);
-          }
+          applyParisFallback(true);
         },
         {
           enableHighAccuracy: true,
@@ -1250,7 +1260,7 @@
       if (!window.location.hash && !centerOnRef) {
         setTimeout(() => {
           map.invalidateSize();
-          map.setView([42, -35], 3);
+          map.setView([PARIS_FALLBACK_COORDS.lat, PARIS_FALLBACK_COORDS.lng], 3);
         }, 120);
       }
 
@@ -1278,7 +1288,7 @@
         activeRefPoint = {
           lat: userLocation.lat,
           lng: userLocation.lng,
-          label: t.userLocTitle
+          label: userLocation.isFallback ? t.parisFallbackTitle : t.userLocTitle
         };
       } else if (city !== 'ALL' && cityCoordsMap[city]) {
         activeRefPoint = {
@@ -1337,7 +1347,6 @@
 
     function onRadiusChange() {
       const btn = document.getElementById('btn-near-me');
-      const radiusVal = parseFloat(document.getElementById('filter-radius').value) || 0;
       if (userLocation) {
         btn.classList.add('active');
         updateGeoButtonLabel();
