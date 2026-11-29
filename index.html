@@ -551,10 +551,10 @@
     let calendar = null;
     let dataLoaded = false;
 
-    // Initialisation Carte Leaflet
+    // Initialisation Carte Leaflet avec minZoom: 3 pour garantir un rendu fiable sur mobile portrait
     const map = L.map('map', {
-      minZoom: 2
-    }).setView([38, -20], 2);
+      minZoom: 3
+    }).setView([42, -35], 3);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -621,7 +621,8 @@
       if (radiusKm >= 25000) {
         if (shouldFitBounds) {
           map.invalidateSize();
-          map.setView([38, -20], 2);
+          map.setView([refPoint.lat, refPoint.lng], 3);
+          userMarker.openPopup();
         }
       } else if (radiusKm > 0) {
         userRadiusCircle = L.circle([refPoint.lat, refPoint.lng], {
@@ -759,7 +760,7 @@
       const optZero = document.getElementById('opt-radius-0');
       const citySelect = document.getElementById('filter-city');
 
-      // Si on est déjà géolocalisé : bascule entre 2500 km ("Autour de moi") et 25 000 km ("Toute la carte")
+      // Bascule entre 2500 km ("Autour de moi") et 25 000 km ("Toute la carte")
       if (userLocation) {
         const currentRadius = parseFloat(radiusSelect.value) || 2500;
         if (currentRadius < 25000) {
@@ -1126,7 +1127,7 @@
       if (!window.location.hash && !centerOnRef) {
         setTimeout(() => {
           map.invalidateSize();
-          map.setView([38, -20], 2);
+          map.setView([42, -35], 3);
         }, 120);
       }
 
