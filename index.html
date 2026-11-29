@@ -8,6 +8,10 @@
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
+  <!-- Leaflet MarkerCluster CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
   <!-- FullCalendar CSS & JS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
@@ -256,6 +260,33 @@
     /* Popups Leaflet */
     .popup-content { font-family: inherit; font-size: 0.85rem; max-width: 270px; line-height: 1.4; }
 
+    /* Styles des clusters régionaux */
+    .region-cluster-wrapper {
+      background: transparent !important;
+      border: none !important;
+    }
+    .region-cluster-bubble {
+      background-color: #1e293b;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .region-cluster-bubble.medium {
+      background-color: #2563eb;
+      font-size: 14px;
+    }
+    .region-cluster-bubble.large {
+      background-color: #0f172a;
+      font-size: 15px;
+    }
+
     /* Pin de géolocalisation / ville de référence */
     .user-location-wrapper {
       background: transparent !important;
@@ -361,7 +392,7 @@
     <select id="filter-sensei"><option value="ALL">Tous les intervenants</option></select>
     <select id="filter-city"><option value="ALL">Toutes régions / villes</option></select>
 
-    <!-- Bascule Géolocalisation (2500 km) / Toute la carte (25 000 km) -->
+    <!-- Bascule Géolocalisation (2500 km) / Carte globale (25 000 km) -->
     <button type="button" id="btn-near-me" class="btn-geo" onclick="toggleGeolocation()">
       <span id="txt-near-me">📍 Autour de moi</span>
     </button>
@@ -423,6 +454,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script>
     const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTVMwEz1lYueWe_Bkc8EPwVhoyhyIg3CxkFgsGZLSt9QoIBm5h2pZuU3s_GAgCBje0QUsriGq4B8mul/pub?gid=0&single=true&output=csv";
 
@@ -448,7 +480,7 @@
         allCities: "Toutes régions / villes",
         nearMe: "📍 Autour de moi",
         locating: "⏳ Localisation...",
-        wholeMap: "🌍 Toute la carte (25 000 km)",
+        wholeMap: "🌍 Carte",
         exactCity: "Ville exacte (0 km)",
         userLocTitle: "📍 Votre position",
         userLocRadius: "Rayon de recherche :",
@@ -497,7 +529,7 @@
         allCities: "All regions / cities",
         nearMe: "📍 Near me",
         locating: "⏳ Locating...",
-        wholeMap: "🌍 Whole map (25,000 km)",
+        wholeMap: "🌍 Map",
         exactCity: "Exact city (0 km)",
         userLocTitle: "📍 Your location",
         userLocRadius: "Search radius:",
@@ -547,11 +579,10 @@
     let userRadiusCircle = null;
     let allSeminars = [];
     let markersMap = {};
-    let markersLayer = L.layerGroup();
     let calendar = null;
     let dataLoaded = false;
 
-    // Initialisation Carte Leaflet avec minZoom: 3 pour garantir un rendu fiable sur mobile portrait
+    // Initialisation Carte Leaflet
     const map = L.map('map', {
       minZoom: 3
     }).setView([42, -35], 3);
@@ -560,6 +591,39 @@
       maxZoom: 19,
       attribution: '© OpenStreetMap'
     }).addTo(map);
+
+    // Groupe de clusters régionaux : regroupe les villes proches à grande échelle et laisse chaque dojo s'afficher dès le zoom 11
+    const markersLayer = L.markerClusterGroup({
+      maxClusterRadius: 48,
+      disableClusteringAtZoom: 11,
+      spiderfyOnMaxZoom: true,
+      showCoverageOnHover: false,
+      zoomToBoundsOnClick: true,
+      iconCreateFunction: function(cluster) {
+        const childMarkers = cluster.getAllChildMarkers();
+        let totalSeminars = 0;
+        childMarkers.forEach(m => {
+          totalSeminars += (m.options.seminarCount || 1);
+        });
+
+        let sizeClass = 'small';
+        let pixelSize = 32;
+        if (totalSeminars >= 15) {
+          sizeClass = 'large';
+          pixelSize = 40;
+        } else if (totalSeminars >= 5) {
+          sizeClass = 'medium';
+          pixelSize = 36;
+        }
+
+        return L.divIcon({
+          className: 'region-cluster-wrapper',
+          html: `<div class="region-cluster-bubble ${sizeClass}" style="width:${pixelSize}px; height:${pixelSize}px;">${totalSeminars}</div>`,
+          iconSize: [pixelSize, pixelSize],
+          iconAnchor: [pixelSize / 2, pixelSize / 2]
+        });
+      }
+    });
     markersLayer.addTo(map);
 
     window.addEventListener('load', () => {
@@ -760,7 +824,7 @@
       const optZero = document.getElementById('opt-radius-0');
       const citySelect = document.getElementById('filter-city');
 
-      // Bascule entre 2500 km ("Autour de moi") et 25 000 km ("Toute la carte")
+      // Bascule entre 2500 km ("Autour de moi") et 25 000 km ("Carte")
       if (userLocation) {
         const currentRadius = parseFloat(radiusSelect.value) || 2500;
         if (currentRadius < 25000) {
@@ -1060,6 +1124,8 @@
         }
       });
 
+      const markersToAdd = [];
+
       Object.values(dojosGroups).forEach(group => {
         const lat = group.lat;
         const lng = group.lng;
@@ -1088,7 +1154,11 @@
           });
         }
 
-        const marker = L.marker([lat, lng], { icon: markerIcon }).addTo(markersLayer);
+        // On stocke le nombre réel de séminaires dans seminarCount pour que le cluster régional affiche le total exact
+        const marker = L.marker([lat, lng], {
+          icon: markerIcon,
+          seminarCount: count
+        });
 
         let popupHtml = `<div class="popup-content" style="max-height: 250px; overflow-y: auto;">`;
         if (count > 1) {
@@ -1113,15 +1183,18 @@
           markersMap[ev.cardSidebar.idEvent] = { marker, lat, lng };
           ev.cardSidebar.card.onclick = (e) => {
             if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A') return;
-            map.flyTo([lat, lng], 14);
-            marker.openPopup();
+            markersLayer.zoomToShowLayer(marker, () => {
+              marker.openPopup();
+            });
           };
         });
 
         popupHtml += `</div>`;
         marker.bindPopup(popupHtml);
+        markersToAdd.push(marker);
       });
 
+      markersLayer.addLayers(markersToAdd);
       updateReferenceMarker(activeRefPoint, activeRadiusKm, centerOnRef);
 
       if (!window.location.hash && !centerOnRef) {
@@ -1134,8 +1207,10 @@
       if (window.location.hash) {
         const hashId = window.location.hash.substring(1);
         if (markersMap[hashId]) {
-          map.flyTo([markersMap[hashId].lat, markersMap[hashId].lng], 14);
-          markersMap[hashId].marker.openPopup();
+          const targetMarker = markersMap[hashId].marker;
+          markersLayer.zoomToShowLayer(targetMarker, () => {
+            targetMarker.openPopup();
+          });
         }
       }
     }
