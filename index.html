@@ -93,6 +93,7 @@
       font-size: 0.85rem;
       font-weight: 600;
       color: var(--text);
+      transition: all 0.2s;
     }
     .btn-geo.active { background: #dbeafe; border-color: var(--accent); color: var(--accent); }
 
@@ -338,16 +339,17 @@
     <select id="filter-sensei"><option value="ALL">Tous les intervenants</option></select>
     <select id="filter-city"><option value="ALL">Toutes régions / villes</option></select>
 
-    <!-- Géolocalisation -->
+    <!-- Bascule Géolocalisation / Toute la carte -->
     <button id="btn-near-me" class="btn-geo" onclick="toggleGeolocation()">
-      📍 <span id="txt-near-me">Autour de moi</span>
+      <span id="txt-near-me">📍 Autour de moi</span>
     </button>
     <select id="filter-radius" class="filter-control" style="display:none;">
       <option value="0" id="opt-radius-0" style="display:none;">Ville exacte (0 km)</option>
       <option value="100">100 km</option>
-      <option value="250" selected>250 km</option>
+      <option value="250">250 km</option>
       <option value="500">500 km</option>
       <option value="1000">1000 km</option>
+      <option value="2500" selected>2500 km</option>
     </select>
 
     <!-- Archives -->
@@ -421,7 +423,8 @@
         allMonths: "Tous les mois",
         allSensei: "Tous les intervenants",
         allCities: "Toutes régions / villes",
-        nearMe: "Autour de moi",
+        nearMe: "📍 Autour de moi",
+        wholeMap: "🌍 Toute la carte",
         exactCity: "Ville exacte (0 km)",
         userLocTitle: "📍 Votre position",
         userLocRadius: "Rayon de recherche :",
@@ -464,7 +467,8 @@
         allMonths: "All months",
         allSensei: "All instructors",
         allCities: "All regions / cities",
-        nearMe: "Near me",
+        nearMe: "📍 Near me",
+        wholeMap: "🌍 Whole map",
         exactCity: "Exact city (0 km)",
         userLocTitle: "📍 Your location",
         userLocRadius: "Search radius:",
@@ -503,8 +507,8 @@
     };
 
     let currentLang = 'fr';
-    let userLocation = null;
-    let cityCoordsMap = {}; // Stocke le centre géographique (lat/lng) de chaque ville
+    let userLocation = null; // Par défaut null au chargement : toute la carte est affichée
+    let cityCoordsMap = {};
     let userMarker = null;
     let userRadiusCircle = null;
     let allSeminars = [];
@@ -513,13 +517,19 @@
     let calendar = null;
     let dataLoaded = false;
 
-    // Initialisation Carte Leaflet
-    const map = L.map('map').setView([45.5125, -73.5807], 6);
+    // Initialisation Carte Leaflet (vue globale par défaut)
+    const map = L.map('map').setView([30, 0], 2);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap'
     }).addTo(map);
     markersLayer.addTo(map);
+
+    function updateGeoButtonLabel() {
+      const t = i18n[currentLang];
+      const btnText = document.getElementById('txt-near-me');
+      btnText.textContent = userLocation ? t.wholeMap : t.nearMe;
+    }
 
     // Mise à jour du pin de localisation (GPS ou Ville choisie) et du cercle de rayon
     function updateReferenceMarker(refPoint, radiusKm, shouldFitBounds = false) {
@@ -580,7 +590,6 @@
       }
     }
 
-    // Fonction de calcul de la couleur selon l'échéance
     function getStageTimelineInfo(startDateStr, isPast, isReserved) {
       if (isPast) return { color: '#94a3b8', textColor: '#ffffff', key: 'badgePast' };
       if (isReserved) return { color: '#64748b', textColor: '#ffffff', key: 'badgeReserved' };
@@ -604,7 +613,6 @@
       return { color: '#16a34a', textColor: '#ffffff', key: 'badge7plus' };
     }
 
-    // Détection de devise selon la région et l'adresse civique
     function formatFeeWithCurrency(feeString, provinceOrState, fullAddress) {
       if (!feeString || feeString.trim() === '') return '';
       let fee = feeString.trim();
@@ -687,6 +695,7 @@
       });
     }
 
+    // Bascule entre "Autour de moi" et "Toute la carte"
     function toggleGeolocation() {
       const btn = document.getElementById('btn-near-me');
       const radiusSelect = document.getElementById('filter-radius');
@@ -694,13 +703,16 @@
       const citySelect = document.getElementById('filter-city');
 
       if (userLocation) {
+        // Retour à "Toute la carte"
         userLocation = null;
         btn.classList.remove('active');
+        updateGeoButtonLabel();
         if (citySelect.value === 'ALL') {
           radiusSelect.style.display = 'none';
         }
         applyFilters(false);
       } else {
+        // Passage en mode "Autour de moi"
         if (!navigator.geolocation) {
           alert(currentLang === 'fr' ? "Géolocalisation non supportée." : "Geolocation not supported.");
           return;
@@ -709,11 +721,11 @@
           pos => {
             userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             btn.classList.add('active');
-            // Réinitialise le filtre de ville pour éviter tout conflit avec la position GPS
+            updateGeoButtonLabel();
             citySelect.value = 'ALL';
             optZero.style.display = 'none';
             if (radiusSelect.value === '0') {
-              radiusSelect.value = '250';
+              radiusSelect.value = '2500';
             }
             radiusSelect.style.display = 'inline-block';
             applyFilters(true);
@@ -732,10 +744,10 @@
       const btnNearMe = document.getElementById('btn-near-me');
 
       if (citySelect.value !== 'ALL') {
-        // Si la géolocalisation GPS était active, on la désactive pour utiliser la ville comme point central
         if (userLocation) {
           userLocation = null;
           btnNearMe.classList.remove('active');
+          updateGeoButtonLabel();
         }
         optZero.style.display = 'block';
         radiusSelect.value = '0';
@@ -1057,7 +1069,6 @@
       const includeArchives = document.getElementById('check-archives').checked;
       const radiusKm = parseFloat(document.getElementById('filter-radius').value) || 0;
 
-      // Détermination du point de référence géographique (GPS utilisateur OU ville choisie)
       let activeRefPoint = null;
       if (userLocation) {
         activeRefPoint = {
@@ -1128,7 +1139,7 @@
       document.getElementById('txt-site-title').textContent = t.siteTitle;
       document.getElementById('txt-credit-dev').textContent = t.creditDev;
       document.getElementById('txt-filter-label').textContent = t.filterLabel;
-      document.getElementById('txt-near-me').textContent = t.nearMe;
+      updateGeoButtonLabel();
       document.getElementById('opt-radius-0').textContent = t.exactCity;
       document.getElementById('txt-archives-label').textContent = t.archivesLabel;
       document.getElementById('btn-submit-action').textContent = t.btnSubmit;
