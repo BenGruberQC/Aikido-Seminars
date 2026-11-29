@@ -403,6 +403,8 @@
       <option value="500">500 km</option>
       <option value="1000">1000 km</option>
       <option value="2500" selected>2500 km</option>
+      <option value="5000">5000 km</option>
+      <option value="10000">10 000 km</option>
       <option value="25000">25 000 km</option>
     </select>
 
@@ -630,6 +632,12 @@
       setTimeout(() => map.invalidateSize(), 250);
     });
 
+    function formatDistanceLabel(km) {
+      if (km >= 25000) return '25 000 km';
+      if (km >= 10000) return '10 000 km';
+      return `${km} km`;
+    }
+
     function updateGeoButtonLabel() {
       const t = i18n[currentLang];
       const btnText = document.getElementById('txt-near-me');
@@ -673,8 +681,7 @@
       }).addTo(map);
 
       const popupLabel = refPoint.label || t.userLocTitle;
-      const radiusLabel = radiusKm >= 25000 ? '25 000 km' : `${radiusKm} km`;
-      const radiusLine = radiusKm > 0 ? `<br>${t.userLocRadius} ${radiusLabel}` : '';
+      const radiusLine = radiusKm > 0 ? `<br>${t.userLocRadius} ${formatDistanceLabel(radiusKm)}` : '';
 
       userMarker.bindPopup(
         `<div class="popup-content">
@@ -682,7 +689,7 @@
          </div>`
       );
 
-      if (radiusKm >= 25000) {
+      if (radiusKm >= 5000) {
         if (shouldFitBounds) {
           map.invalidateSize();
           map.setView([refPoint.lat, refPoint.lng], 3);
@@ -1154,7 +1161,6 @@
           });
         }
 
-        // On stocke le nombre réel de séminaires dans seminarCount pour que le cluster régional affiche le total exact
         const marker = L.marker([lat, lng], {
           icon: markerIcon,
           seminarCount: count
