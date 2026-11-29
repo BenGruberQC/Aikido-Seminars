@@ -392,7 +392,7 @@
     <select id="filter-sensei"><option value="ALL">Tous les intervenants</option></select>
     <select id="filter-city"><option value="ALL">Toutes régions / villes</option></select>
 
-    <!-- Géolocalisation ("Ma position", repli sur Paris 15 000 km si position bloquée) -->
+    <!-- Géolocalisation ("Ma position", repli sur Lesneven 15 000 km si position bloquée) -->
     <button type="button" id="btn-near-me" class="btn-geo" onclick="toggleGeolocation()">
       <span id="txt-near-me">📍 Ma position</span>
     </button>
@@ -460,7 +460,8 @@
   <script>
     const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTVMwEz1lYueWe_Bkc8EPwVhoyhyIg3CxkFgsGZLSt9QoIBm5h2pZuU3s_GAgCBje0QUsriGq4B8mul/pub?gid=0&single=true&output=csv";
 
-    const PARIS_FALLBACK_COORDS = { lat: 48.8566, lng: 2.3522, isFallback: true };
+    // Coordonnées par défaut : Rue Antoine de Saint-Exupéry, 29260 Lesneven, Bretagne
+    const LESNEVEN_FALLBACK_COORDS = { lat: 48.5734, lng: -4.3245, isFallback: true };
 
     const US_STATES = new Set([
       'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
@@ -487,12 +488,12 @@
         wholeMap: "🌍 Carte",
         exactCity: "Ville exacte (0 km)",
         userLocTitle: "📍 Ma position",
-        parisFallbackTitle: "📍 Paris (position par défaut)",
+        lesnevenFallbackTitle: "📍 Lesneven, Bretagne (position par défaut)",
         userLocRadius: "Rayon de recherche :",
-        geoDenied: "Accès à la position refusé. Position réglée sur Paris par défaut.",
-        geoUnavailable: "Position GPS indisponible. Position réglée sur Paris par défaut.",
-        geoTimeout: "Délai dépassé pour la détection GPS. Position réglée sur Paris par défaut.",
-        geoHttps: "Géolocalisation bloquée hors HTTPS. Position réglée sur Paris par défaut.",
+        geoDenied: "Accès à la position refusé. Position réglée sur Lesneven par défaut.",
+        geoUnavailable: "Position GPS indisponible. Position réglée sur Lesneven par défaut.",
+        geoTimeout: "Délai dépassé pour la détection GPS. Position réglée sur Lesneven par défaut.",
+        geoHttps: "Géolocalisation bloquée hors HTTPS. Position réglée sur Lesneven par défaut.",
         archivesLabel: "Inclure les archives",
         btnSubmit: "➕ Proposer",
         btnMap: "🗺️ Carte",
@@ -537,12 +538,12 @@
         wholeMap: "🌍 Map",
         exactCity: "Exact city (0 km)",
         userLocTitle: "📍 My location",
-        parisFallbackTitle: "📍 Paris (default location)",
+        lesnevenFallbackTitle: "📍 Lesneven, Brittany (default location)",
         userLocRadius: "Search radius:",
-        geoDenied: "Location access denied. Defaulting to Paris.",
-        geoUnavailable: "GPS location unavailable. Defaulting to Paris.",
-        geoTimeout: "Location request timed out. Defaulting to Paris.",
-        geoHttps: "Geolocation requires HTTPS. Defaulting to Paris.",
+        geoDenied: "Location access denied. Defaulting to Lesneven, Brittany.",
+        geoUnavailable: "GPS location unavailable. Defaulting to Lesneven, Brittany.",
+        geoTimeout: "Location request timed out. Defaulting to Lesneven, Brittany.",
+        geoHttps: "Geolocation requires HTTPS. Defaulting to Lesneven, Brittany.",
         archivesLabel: "Include past events",
         btnSubmit: "➕ Submit",
         btnMap: "🗺️ Map",
@@ -591,7 +592,7 @@
     // Initialisation Carte Leaflet
     const map = L.map('map', {
       minZoom: 3
-    }).setView([PARIS_FALLBACK_COORDS.lat, PARIS_FALLBACK_COORDS.lng], 3);
+    }).setView([LESNEVEN_FALLBACK_COORDS.lat, LESNEVEN_FALLBACK_COORDS.lng], 3);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -656,13 +657,13 @@
       }
     }
 
-    function applyParisFallback(shouldCenter = true) {
+    function applyLesnevenFallback(shouldCenter = true) {
       const btn = document.getElementById('btn-near-me');
       const radiusSelect = document.getElementById('filter-radius');
       const optZero = document.getElementById('opt-radius-0');
       const citySelect = document.getElementById('filter-city');
 
-      userLocation = { ...PARIS_FALLBACK_COORDS };
+      userLocation = { ...LESNEVEN_FALLBACK_COORDS };
       btn.classList.add('active');
       citySelect.value = 'ALL';
       optZero.style.display = 'none';
@@ -849,12 +850,12 @@
       const citySelect = document.getElementById('filter-city');
 
       if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-        applyParisFallback(true);
+        applyLesnevenFallback(true);
         return;
       }
 
       if (!navigator.geolocation) {
-        applyParisFallback(true);
+        applyLesnevenFallback(true);
         return;
       }
 
@@ -875,7 +876,7 @@
         },
         () => {
           isLocating = false;
-          applyParisFallback(true);
+          applyLesnevenFallback(true);
         },
         {
           enableHighAccuracy: false,
@@ -908,12 +909,12 @@
       }
 
       if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-        applyParisFallback(true);
+        applyLesnevenFallback(true);
         return;
       }
 
       if (!navigator.geolocation) {
-        applyParisFallback(true);
+        applyLesnevenFallback(true);
         return;
       }
 
@@ -934,7 +935,7 @@
         },
         () => {
           isLocating = false;
-          applyParisFallback(true);
+          applyLesnevenFallback(true);
         },
         {
           enableHighAccuracy: true,
@@ -1260,7 +1261,7 @@
       if (!window.location.hash && !centerOnRef) {
         setTimeout(() => {
           map.invalidateSize();
-          map.setView([PARIS_FALLBACK_COORDS.lat, PARIS_FALLBACK_COORDS.lng], 3);
+          map.setView([LESNEVEN_FALLBACK_COORDS.lat, LESNEVEN_FALLBACK_COORDS.lng], 3);
         }, 120);
       }
 
@@ -1288,7 +1289,7 @@
         activeRefPoint = {
           lat: userLocation.lat,
           lng: userLocation.lng,
-          label: userLocation.isFallback ? t.parisFallbackTitle : t.userLocTitle
+          label: userLocation.isFallback ? t.lesnevenFallbackTitle : t.userLocTitle
         };
       } else if (city !== 'ALL' && cityCoordsMap[city]) {
         activeRefPoint = {
