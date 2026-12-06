@@ -86,7 +86,7 @@
       z-index: 10;
       flex-shrink: 0;
     }
-    select, .filter-control, .searchable-input {
+    select, .filter-control, .searchable-input, .date-input {
       padding: 6px 10px;
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -94,6 +94,78 @@
       background: #fff;
       outline: none;
       color: var(--text);
+    }
+
+    /* Frise horizontale compacte des mois */
+    #timeline-bar {
+      background: #f8fafc;
+      padding: 6px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+      scrollbar-width: thin;
+      -webkit-overflow-scrolling: touch;
+    }
+    #timeline-bar::-webkit-scrollbar { height: 4px; }
+    #timeline-bar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+    .month-pill {
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #ffffff;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .month-pill:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .month-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .month-pill .pill-count {
+      opacity: 0.82;
+      font-weight: 500;
+      margin-left: 3px;
+    }
+
+    /* Plage de dates dans la frise */
+    #date-range-wrapper {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .date-input {
+      padding: 3px 6px;
+      font-size: 0.78rem;
+      font-family: inherit;
+    }
+    .date-sep {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .close-range-btn {
+      background: #e2e8f0;
+      border: none;
+      border-radius: 999px;
+      color: var(--text);
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 3px 8px;
     }
 
     .searchable-wrapper {
@@ -401,16 +473,17 @@
       .header-credit { font-size: 0.72rem; }
       #filter-bar { padding: 8px 10px; gap: 6px; }
       #filter-bar > label:first-child { display: none; }
-      #filter-month, .searchable-wrapper {
+      #filter-country, .searchable-wrapper {
         flex: 1 1 calc(33.33% - 6px);
-        min-width: 90px;
+        min-width: 95px;
       }
-      #filter-month, .searchable-input {
+      #filter-country, .searchable-input {
         width: 100%;
         font-size: 0.78rem;
         padding: 6px;
       }
       .searchable-input { padding-right: 22px; }
+      #timeline-bar { padding: 6px 10px; }
       #desktop-sidebar { display: none; }
       .action-group { margin-left: 0; width: 100%; justify-content: space-between; }
       .view-toggles { width: 100%; }
@@ -461,10 +534,12 @@
     </div>
   </div>
 
-  <!-- Barre de filtres -->
+  <!-- Barre de filtres principale -->
   <div id="filter-bar">
     <label><strong id="txt-filter-label">Filtrer :</strong></label>
-    <select id="filter-month"><option value="ALL">Tous les mois</option></select>
+
+    <!-- Filtre Pays (extrait automatiquement de l'adresse) -->
+    <select id="filter-country"><option value="ALL">Tous les pays</option></select>
 
     <!-- Champ combiné liste déroulante + saisie 3 lettres pour les intervenants -->
     <div class="searchable-wrapper">
@@ -498,7 +573,7 @@
 
     <!-- Archives -->
     <label class="checkbox-label">
-      <input type="checkbox" id="check-archives" onchange="applyFilters()" />
+      <input type="checkbox" id="check-archives" onchange="onArchivesToggle()" />
       <span id="txt-archives-label">Inclure les archives</span>
     </label>
 
@@ -513,6 +588,17 @@
         <button type="button" id="btn-list" class="toggle-btn">📋 Liste</button>
         <button type="button" id="btn-calendar" class="toggle-btn">📅 Calendrier</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Frise chronologique défilante en un clic (densité par mois + option De... à...) -->
+  <div id="timeline-bar">
+    <div id="timeline-pills" style="display:inline-flex; gap:6px; align-items:center;"></div>
+    <div id="date-range-wrapper">
+      <input type="date" id="filter-date-from" class="date-input" title="Date de début" />
+      <span class="date-sep">→</span>
+      <input type="date" id="filter-date-to" class="date-input" title="Date de fin" />
+      <button type="button" class="close-range-btn" title="Revenir aux mois" onclick="resetDateRange()">✕</button>
     </div>
   </div>
 
@@ -568,7 +654,9 @@
         siteTitle: "Carte aikido stages",
         creditDev: "Développé par",
         filterLabel: "Filtrer :",
-        allMonths: "Tous les mois",
+        allMonths: "Tous",
+        customRangeOpt: "📅 De ... à ...",
+        allCountries: "Tous les pays",
         allSensei: "Intervenant (3+ lettres)...",
         allCities: "Ville / région (3+ lettres)...",
         nearMe: "📍 Ma position",
@@ -615,7 +703,9 @@
         siteTitle: "Carte aikido stages",
         creditDev: "Developed by",
         filterLabel: "Filter:",
-        allMonths: "All months",
+        allMonths: "All",
+        customRangeOpt: "📅 From ... to ...",
+        allCountries: "All countries",
         allSensei: "Instructor (3+ letters)...",
         allCities: "City / region (3+ letters)...",
         nearMe: "📍 My location",
@@ -661,6 +751,7 @@
     };
 
     let currentLang = 'fr';
+    let selectedMonth = 'ALL'; // 'ALL', 'YYYY-MM', ou 'CUSTOM'
     let userLocation = null;
     let isLocating = false;
     let cityCoordsMap = {};
@@ -681,6 +772,47 @@
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .trim();
+    }
+
+    // Extraction et normalisation du pays à partir de Adresse Civique (ou Province / Région)
+    function extractCountry(item) {
+      const addr = (item['Adresse Civique'] || '').trim();
+      const region = (item['Province / Région'] || '').trim().toUpperCase();
+
+      if (addr) {
+        const parts = addr.split(',');
+        const lastPart = parts[parts.length - 1].trim();
+        const norm = normalizeText(lastPart);
+
+        if (norm === 'france') return 'France';
+        if (norm === 'canada') return 'Canada';
+        if (norm === 'etats-unis' || norm === 'etats unis' || norm === 'usa' || norm === 'united states' || norm === 'us') return 'Etats-Unis';
+        if (norm === 'royaume-uni' || norm === 'royaume uni' || norm === 'uk' || norm === 'united kingdom' || norm === 'angleterre' || norm === 'ecosse') return 'Royaume-Uni';
+        if (norm === 'belgique' || norm === 'belgium') return 'Belgique';
+        if (norm === 'suisse' || norm === 'switzerland') return 'Suisse';
+        if (norm === 'espagne' || norm === 'spain') return 'Espagne';
+        if (norm === 'italie' || norm === 'italy') return 'Italie';
+        if (norm === 'allemagne' || norm === 'germany') return 'Allemagne';
+        if (norm === 'pays-bas' || norm === 'pays bas' || norm === 'netherlands' || norm === 'hollande') return 'Pays-Bas';
+        if (norm === 'japon' || norm === 'japan') return 'Japon';
+        if (norm === 'portugal') return 'Portugal';
+        if (norm === 'irlande' || norm === 'ireland') return 'Irlande';
+        if (norm === 'pologne' || norm === 'poland') return 'Pologne';
+        if (norm === 'grece' || norm === 'greece') return 'Grece';
+        if (norm === 'maroc' || norm === 'morocco') return 'Maroc';
+        if (norm === 'australie' || norm === 'australia') return 'Australie';
+        if (norm === 'nouvelle-zelande' || norm === 'nouvelle zelande' || norm === 'new zealand') return 'Nouvelle-Zelande';
+        if (norm === 'nouvelle-caledonie' || norm === 'nouvelle caledonie') return 'Nouvelle-Caledonie';
+
+        const cleaned = lastPart.replace(/[0-9]/g, '').trim();
+        if (cleaned.length >= 3) {
+          return cleaned.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        }
+      }
+
+      if (CA_PROVINCES.has(region)) return 'Canada';
+      if (US_STATES.has(region)) return 'Etats-Unis';
+      return '';
     }
 
     // Initialisation Carte Leaflet
@@ -996,6 +1128,39 @@
       });
     }
 
+    // Gestion de la frise de mois et de la plage De ... à ...
+    function selectTimelineMonth(value) {
+      selectedMonth = value;
+      const rangeWrapper = document.getElementById('date-range-wrapper');
+
+      document.querySelectorAll('.month-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.month === value);
+      });
+
+      if (value === 'CUSTOM') {
+        rangeWrapper.style.display = 'inline-flex';
+        rangeWrapper.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'end' });
+      } else {
+        rangeWrapper.style.display = 'none';
+      }
+      applyFilters(false);
+    }
+
+    function resetDateRange() {
+      document.getElementById('filter-date-from').value = '';
+      document.getElementById('filter-date-to').value = '';
+      selectTimelineMonth('ALL');
+    }
+
+    function onArchivesToggle() {
+      const activeSeminars = allSeminars.filter(item => {
+        const s = (item['Statut'] || '').trim().toLowerCase();
+        return s === 'publié' || s.includes('réserv');
+      });
+      populateDropdowns(activeSeminars);
+      applyFilters(false);
+    }
+
     function initDefaultGeolocation() {
       const btn = document.getElementById('btn-near-me');
       const radiusSelect = document.getElementById('filter-radius');
@@ -1189,21 +1354,37 @@
     }
 
     function populateDropdowns(items) {
-      const monthSelect = document.getElementById('filter-month');
+      const timelinePills = document.getElementById('timeline-pills');
+      const countrySelect = document.getElementById('filter-country');
       const senseiDatalist = document.getElementById('sensei-datalist');
       const cityDatalist = document.getElementById('city-datalist');
       const senseiInput = document.getElementById('filter-sensei');
       const cityInput = document.getElementById('filter-city');
+      const includeArchives = document.getElementById('check-archives').checked;
 
-      const savedMonth = monthSelect.value;
+      const savedCountry = countrySelect.value;
 
-      const months = new Set();
+      const monthCounts = {};
+      let visibleTotal = 0;
+      const countryCounts = {};
       knownSenseis = new Set();
       knownCities = new Set();
       const cityCoordsAccumulator = {};
 
       items.forEach(item => {
-        if (item['Date Début'] && item['Date Début'].length >= 7) months.add(item['Date Début'].substring(0, 7));
+        const isPast = isSeminarPast(item['Date Fin']);
+        if (includeArchives || !isPast) {
+          visibleTotal++;
+          if (item['Date Début'] && item['Date Début'].length >= 7) {
+            const ym = item['Date Début'].substring(0, 7);
+            monthCounts[ym] = (monthCounts[ym] || 0) + 1;
+          }
+          const country = extractCountry(item);
+          if (country) {
+            countryCounts[country] = (countryCounts[country] || 0) + 1;
+          }
+        }
+
         if (item['Intervenant (Sensei)'] && item['Intervenant (Sensei)'].trim() !== '') {
           item['Intervenant (Sensei)'].split(',').forEach(s => knownSenseis.add(s.trim()));
         }
@@ -1233,13 +1414,46 @@
       });
 
       const t = i18n[currentLang];
-      monthSelect.innerHTML = `<option value="ALL">${t.allMonths}</option>`;
-      Array.from(months).sort().forEach(ym => {
-        const opt = document.createElement('option');
-        opt.value = ym;
+
+      // Construction de la frise horizontale par mois avec compteurs
+      timelinePills.innerHTML = '';
+
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = `month-pill ${selectedMonth === 'ALL' ? 'active' : ''}`;
+      allBtn.dataset.month = 'ALL';
+      allBtn.innerHTML = `${t.allMonths}<span class="pill-count">(${visibleTotal})</span>`;
+      allBtn.onclick = () => selectTimelineMonth('ALL');
+      timelinePills.appendChild(allBtn);
+
+      Object.keys(monthCounts).sort().forEach(ym => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `month-pill ${selectedMonth === ym ? 'active' : ''}`;
+        btn.dataset.month = ym;
         const d = new Date(ym + "-01T12:00:00");
-        opt.textContent = d.toLocaleDateString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { month: 'long', year: 'numeric' });
-        monthSelect.appendChild(opt);
+        const label = d.toLocaleDateString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { month: 'short', year: '2-digit' });
+        const capitalized = label.charAt(0).toUpperCase() + label.slice(1);
+        btn.innerHTML = `${capitalized}<span class="pill-count">(${monthCounts[ym]})</span>`;
+        btn.onclick = () => selectTimelineMonth(ym);
+        timelinePills.appendChild(btn);
+      });
+
+      const customBtn = document.createElement('button');
+      customBtn.type = 'button';
+      customBtn.className = `month-pill ${selectedMonth === 'CUSTOM' ? 'active' : ''}`;
+      customBtn.dataset.month = 'CUSTOM';
+      customBtn.textContent = t.customRangeOpt;
+      customBtn.onclick = () => selectTimelineMonth('CUSTOM');
+      timelinePills.appendChild(customBtn);
+
+      // Menu des pays avec compteur
+      countrySelect.innerHTML = `<option value="ALL">${t.allCountries}</option>`;
+      Object.keys(countryCounts).sort((a, b) => a.localeCompare(b, currentLang)).forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = `${c} (${countryCounts[c]})`;
+        countrySelect.appendChild(opt);
       });
 
       senseiInput.placeholder = t.allSensei;
@@ -1258,7 +1472,7 @@
         cityDatalist.appendChild(opt);
       });
 
-      if (Array.from(monthSelect.options).some(o => o.value === savedMonth)) monthSelect.value = savedMonth;
+      if (Array.from(countrySelect.options).some(o => o.value === savedCountry)) countrySelect.value = savedCountry;
     }
 
     function createCardElement(item, index) {
@@ -1480,7 +1694,9 @@
 
     function applyFilters(centerOnRef = false) {
       const t = i18n[currentLang];
-      const month = document.getElementById('filter-month').value;
+      const dateFrom = document.getElementById('filter-date-from').value;
+      const dateTo = document.getElementById('filter-date-to').value;
+      const selectedCountry = document.getElementById('filter-country').value;
       const senseiRaw = document.getElementById('filter-sensei').value.trim();
       const cityRaw = document.getElementById('filter-city').value.trim();
       const includeArchives = document.getElementById('check-archives').checked;
@@ -1513,8 +1729,20 @@
         const isPast = isSeminarPast(item['Date Fin']);
         if (!includeArchives && isPast) return false;
 
-        const ym = (item['Date Début'] || '').substring(0, 7);
-        const matchMonth = month === 'ALL' || ym === month;
+        // Filtre temporel : pilule mois ou plage De ... à ...
+        let matchDate = true;
+        if (selectedMonth === 'CUSTOM') {
+          const start = item['Date Début'] || '';
+          const end = item['Date Fin'] || start;
+          if (dateFrom && end < dateFrom) matchDate = false;
+          if (dateTo && start > dateTo) matchDate = false;
+        } else if (selectedMonth !== 'ALL') {
+          const ym = (item['Date Début'] || '').substring(0, 7);
+          matchDate = ym === selectedMonth;
+        }
+
+        // Filtre par pays
+        const matchCountry = selectedCountry === 'ALL' || extractCountry(item) === selectedCountry;
 
         const itemSenseiNorm = normalizeText(item['Intervenant (Sensei)']);
         const matchSensei = senseiNorm.length < 3 && !knownSenseis.has(senseiRaw)
@@ -1553,7 +1781,7 @@
           matchLocation = lieuNorm.includes(cityNorm);
         }
 
-        return matchMonth && matchSensei && matchLocation;
+        return matchDate && matchCountry && matchSensei && matchLocation;
       });
 
       filtered.sort((a, b) => (a['Date Début'] || '').localeCompare(b['Date Début'] || ''));
@@ -1638,7 +1866,9 @@
       applyFilters(false);
     });
 
-    document.getElementById('filter-month').addEventListener('change', () => applyFilters(false));
+    document.getElementById('filter-date-from').addEventListener('change', () => applyFilters(false));
+    document.getElementById('filter-date-to').addEventListener('change', () => applyFilters(false));
+    document.getElementById('filter-country').addEventListener('change', () => applyFilters(false));
     document.getElementById('filter-sensei').addEventListener('input', onSenseiFilterInput);
     document.getElementById('filter-city').addEventListener('input', onCityFilterInput);
     document.getElementById('filter-radius').addEventListener('change', onRadiusChange);
