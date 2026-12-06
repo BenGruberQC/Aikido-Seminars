@@ -1,1561 +1,716 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Séminaires d'Aïkido - Carte, Liste & Calendrier</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carte aikido stages</title>
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-
   <!-- Leaflet MarkerCluster CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
-  <!-- FullCalendar CSS & JS -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" />
-  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/fr.js"></script>
-
-  <!-- PapaParse -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-
   <style>
-    :root {
-      --primary: #0f172a;
-      --accent: #2563eb;
-      --bg: #f8fafc;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --text-muted: #64748b;
-      --reserved: #94a3b8;
-    }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: var(--text);
-      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      color: #222;
+    }
+
+    /* Panneau latéral */
+    #sidebar {
+      width: 360px;
+      max-width: 100vw;
+      background: #ffffff;
+      border-right: 1px solid #ddd;
       display: flex;
       flex-direction: column;
-      height: 100vh;
-      height: 100dvh;
+      z-index: 1000;
+      box-shadow: 2px 0 8px rgba(0,0,0,0.08);
     }
 
-    /* En-tête */
-    header {
-      background: #ffffff;
-      color: var(--text);
-      padding: 10px 20px;
+    .sidebar-header {
+      padding: 16px;
+      background: #1e293b;
+      color: #fff;
+    }
+    .sidebar-header h1 {
+      font-size: 1.2rem;
+      margin-bottom: 4px;
+    }
+    .sidebar-header p {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+
+    .filters {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid var(--border);
-      z-index: 20;
-      flex-shrink: 0;
+      flex-direction: column;
+      gap: 8px;
     }
-    .header-main { display: flex; flex-direction: column; gap: 2px; }
-    .header-main h1 { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
-    .header-credit { font-size: 0.78rem; color: var(--text-muted); }
-    .header-credit strong { color: var(--text-muted); font-weight: 600; }
-    
-    .header-right { display: flex; align-items: center; gap: 14px; }
-
-    .lang-btn {
-      padding: 5px 10px;
-      border: 1px solid var(--border);
+    .filters input, .filters select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
       border-radius: 6px;
-      background: #f1f5f9;
-      color: var(--text);
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .lang-btn:hover { background: #e2e8f0; }
-
-    /* Barre de filtres */
-    #filter-bar {
+      font-size: 0.88rem;
       background: #fff;
-      padding: 8px 20px;
-      border-bottom: 1px solid var(--border);
+    }
+    .filter-row {
       display: flex;
       gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-      z-index: 10;
-      flex-shrink: 0;
     }
-    select, .filter-control, .searchable-input {
-      padding: 6px 10px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 0.85rem;
-      background: #fff;
-      outline: none;
-      color: var(--text);
+    .filter-row > * {
+      flex: 1;
     }
-
-    .searchable-wrapper {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-    }
-    .searchable-input {
-      padding-right: 24px;
-      width: 195px;
-    }
-    .searchable-input:focus {
-      border-color: var(--accent);
-    }
-    .clear-input-btn {
-      position: absolute;
-      right: 6px;
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: none;
-      padding: 2px 4px;
-      line-height: 1;
-    }
-    .clear-input-btn:hover { color: var(--primary); }
-
     .btn-geo {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      cursor: pointer;
-      background: #f1f5f9;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 12px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text);
-      transition: all 0.2s;
-    }
-    .btn-geo.active { background: #dbeafe; border-color: var(--accent); color: var(--accent); }
-
-    .checkbox-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .action-group { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-
-    .btn-submit {
-      padding: 6px 12px;
-      border: 1px solid var(--accent);
-      border-radius: 6px;
-      background: #eff6ff;
-      color: var(--accent);
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-    .btn-submit:hover { background: #dbeafe; }
-
-    /* Sélecteur de vues 3 boutons */
-    .view-toggles { display: flex; gap: 4px; background: #f1f5f9; padding: 2px; border-radius: 8px; border: 1px solid var(--border); }
-    .toggle-btn {
-      padding: 5px 10px;
+      padding: 8px 10px;
+      background: #0f766e;
+      color: #fff;
       border: none;
       border-radius: 6px;
-      background: transparent;
+      font-size: 0.85rem;
       cursor: pointer;
+      font-weight: 500;
+    }
+    .btn-geo:hover { background: #115e59; }
+    .btn-reset {
+      padding: 6px 10px;
+      background: #e2e8f0;
+      color: #334155;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    #stats-bar {
+      padding: 8px 16px;
       font-size: 0.82rem;
       font-weight: 600;
-      color: var(--text-muted);
-      transition: all 0.15s;
-    }
-    .toggle-btn.active { background: #fff; color: var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-
-    /* Modale de proposition */
-    #modal-proposer {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.6);
-      z-index: 9999;
-      align-items: center;
-      justify-content: center;
-      backdrop-filter: blur(2px);
-    }
-    .modal-box {
-      background: #ffffff;
-      width: 90%;
-      max-width: 480px;
-      border-radius: 12px;
-      padding: 24px;
-      position: relative;
-    }
-    .modal-close { position: absolute; top: 14px; right: 14px; border: none; background: transparent; font-size: 1.4rem; cursor: pointer; color: var(--text-muted); }
-    .option-card {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 14px 16px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      text-decoration: none;
-      color: var(--text);
-      background: #f8fafc;
-      margin-top: 10px;
-      transition: all 0.2s;
-    }
-    .option-card:hover { border-color: var(--accent); background: #eff6ff; }
-
-    /* Contenu principal et vues */
-    #main-content { flex: 1; position: relative; overflow: hidden; display: flex; min-height: 0; }
-    
-    #view-map-container { display: flex; width: 100%; height: 100%; }
-    #map { flex: 1; width: 100%; height: 100%; z-index: 1; }
-    #desktop-sidebar { width: 380px; background: #fff; border-left: 1px solid var(--border); overflow-y: auto; padding: 16px; z-index: 2; }
-
-    #view-list-container {
-      display: none;
-      width: 100%;
-      height: 100%;
-      background: var(--bg);
-      overflow-y: auto;
-      padding: 16px 20px;
-    }
-    .list-wrapper { max-width: 800px; margin: 0 auto; }
-
-    #view-calendar-container { display: none; width: 100%; height: 100%; background: #fff; padding: 20px; overflow-y: auto; }
-
-    /* Fiches séminaires */
-    .card {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px;
-      margin-bottom: 12px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-      position: relative;
-      border-left: 5px solid var(--accent);
-    }
-    .card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 6px rgba(0,0,0,0.07); }
-    .card.reserved-card { border-left-color: var(--reserved) !important; background: #fdfdfe; }
-    .card.past-card { opacity: 0.65; background: #f8fafc; border-left-color: #94a3b8 !important; }
-
-    .badge-container { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-    .badge {
-      padding: 2px 8px;
-      font-size: 0.72rem;
-      font-weight: 600;
-      border-radius: 12px;
-      background: #eff6ff;
-      color: var(--accent);
-    }
-    .badge.badge-open { background: #ecfdf5; color: #047857; }
-    .badge.badge-reserved { background: #f1f5f9; color: #475569; }
-    .badge.badge-past { background: #e2e8f0; color: #64748b; }
-    .badge.badge-delay { color: #fff; }
-
-    .card h3 { font-size: 1rem; color: var(--primary); margin-bottom: 6px; }
-    .card-meta { font-size: 0.85rem; color: var(--text-muted); margin: 3px 0; }
-    .card-price { font-size: 0.88rem; font-weight: 600; color: #16a34a; margin-top: 6px; }
-
-    .card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
-    .btn-card-action {
-      font-size: 0.76rem;
-      font-weight: 600;
-      text-decoration: none;
-      padding: 4px 8px;
-      border-radius: 4px;
+      color: #475569;
       background: #f1f5f9;
-      color: var(--text);
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    #stage-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 16px;
+    }
+    .stage-card {
+      padding: 10px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .stage-card:hover {
+      border-color: #2563eb;
+      background: #f8fafc;
+    }
+    .stage-card-date {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #2563eb;
+      margin-bottom: 2px;
+    }
+    .stage-card-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+    .stage-card-meta {
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+
+    /* Pied de panneau : Transparence & Ko-fi */
+    .sidebar-footer {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.78rem;
+      color: #64748b;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .kofi-btn {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      cursor: pointer;
-      border: 1px solid var(--border);
-    }
-    .btn-card-action:hover { background: #e2e8f0; }
-
-    /* Popups Leaflet */
-    .popup-content { font-family: inherit; font-size: 0.85rem; max-width: 270px; line-height: 1.4; }
-
-    /* Styles des clusters régionaux */
-    .region-cluster-wrapper {
-      background: transparent !important;
-      border: none !important;
-    }
-    .region-cluster-bubble {
-      background-color: #1e293b;
-      color: #ffffff;
-      border: 2.5px solid #ffffff;
-      border-radius: 50%;
-      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.45);
-      display: flex;
-      align-items: center;
       justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #1e293b;
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .kofi-btn:hover { background-color: #f1f5f9; }
+
+    /* Carte */
+    #map {
+      flex: 1;
+      height: 100%;
+    }
+
+    /* Styles des popups Leaflet */
+    .popup-content {
+      max-width: 300px;
+      font-size: 0.86rem;
+      line-height: 1.4;
+    }
+    .popup-title {
+      font-size: 0.98rem;
       font-weight: 700;
-      font-size: 13px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #0f172a;
+      margin-bottom: 6px;
     }
-    .region-cluster-bubble.medium {
-      background-color: #2563eb;
-      font-size: 14px;
+    .popup-row {
+      margin-bottom: 4px;
     }
-    .region-cluster-bubble.large {
-      background-color: #0f172a;
-      font-size: 15px;
+    .popup-label {
+      font-weight: 600;
+      color: #475569;
     }
-
-    /* Pin de géolocalisation / ville de référence */
-    .user-location-wrapper {
-      background: transparent !important;
-      border: none !important;
+    .popup-notes {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.8rem;
+      color: #334155;
+      max-height: 100px;
+      overflow-y: auto;
     }
-    .user-location-pin {
-      position: relative;
-      width: 22px;
-      height: 22px;
+    .popup-poster {
+      margin-top: 8px;
+      text-align: center;
+    }
+    .popup-poster img {
+      max-width: 100%;
+      max-height: 170px;
+      border-radius: 4px;
+      border: 1px solid #cbd5e1;
+      object-fit: contain;
+    }
+    .cal-actions {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
       display: flex;
-      align-items: center;
-      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
-    .user-location-dot {
-      width: 14px;
-      height: 14px;
-      background-color: #2563eb;
-      border: 2.5px solid #ffffff;
-      border-radius: 50%;
-      box-shadow: 0 0 6px rgba(37, 99, 235, 0.85);
-      z-index: 2;
+    .cal-btn {
+      flex: 1;
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 5px;
+      text-decoration: none;
+      white-space: nowrap;
     }
-    .user-location-pulse {
-      position: absolute;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background-color: rgba(37, 99, 235, 0.35);
-      animation: pulse-ring 1.8s infinite ease-out;
-      z-index: 1;
+    .cal-google {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
     }
-    @keyframes pulse-ring {
-      0% { transform: scale(0.8); opacity: 0.9; }
-      100% { transform: scale(2.4); opacity: 0; }
+    .cal-google:hover { background: #dbeafe; }
+    .cal-ics {
+      background: #f8fafc;
+      color: #334155;
+      border: 1px solid #cbd5e1;
     }
+    .cal-ics:hover { background: #e2e8f0; }
 
-    @media (max-width: 850px) {
-      header { padding: 8px 12px; }
-      .header-main h1 { font-size: 0.95rem; }
-      .header-credit { font-size: 0.72rem; }
-      #filter-bar { padding: 8px 10px; gap: 6px; }
-      #filter-bar > label:first-child { display: none; }
-      #filter-month, .searchable-wrapper {
-        flex: 1 1 calc(33.33% - 6px);
-        min-width: 90px;
-      }
-      #filter-month, .searchable-input {
-        width: 100%;
-        font-size: 0.78rem;
-        padding: 6px;
-      }
-      .searchable-input { padding-right: 22px; }
-      #desktop-sidebar { display: none; }
-      .action-group { margin-left: 0; width: 100%; justify-content: space-between; }
-      .view-toggles { width: 100%; }
-      .toggle-btn { flex: 1; text-align: center; }
+    /* Responsive mobile */
+    @media (max-width: 768px) {
+      body { flex-direction: column-reverse; }
+      #sidebar { width: 100%; height: 48vh; border-right: none; border-top: 1px solid #ddd; }
+      #map { height: 52vh; }
     }
   </style>
 </head>
 <body>
 
-  <!-- En-tête -->
-  <header>
-    <div class="header-main">
-      <h1 id="txt-site-title">Séminaires d'Aïkido</h1>
-      <div class="header-credit">
-        <span id="txt-credit-dev">Développé par</span> <strong>BenGruberQC</strong>
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <h1>Carte aikido stages</h1>
+      <p>Calendrier mondial des seminaires d'aikido</p>
+    </div>
+
+    <div class="filters">
+      <input type="text" id="search-input" placeholder="Rechercher (sensei, ville, dojo, mot-cle)...">
+      
+      <div class="filter-row">
+        <select id="sensei-filter">
+          <option value="">Tous les intervenants</option>
+        </select>
+        <select id="city-filter">
+          <option value="">Toutes les villes</option>
+        </select>
+      </div>
+
+      <div class="filter-row">
+        <select id="month-filter">
+          <option value="">Toutes les dates</option>
+        </select>
+        <select id="radius-filter">
+          <option value="0">Distance : Toutes</option>
+          <option value="100">Moins de 100 km</option>
+          <option value="250">Moins de 250 km</option>
+          <option value="500">Moins de 500 km</option>
+          <option value="1000">Moins de 1 000 km</option>
+        </select>
+      </div>
+
+      <div class="filter-row">
+        <button class="btn-geo" id="btn-locate">📍 Autour de moi</button>
+        <button class="btn-reset" id="btn-reset">Reinitialiser</button>
       </div>
     </div>
 
-    <div class="header-right">
-      <button id="lang-btn" class="lang-btn" onclick="toggleLanguage()">EN</button>
-    </div>
-  </header>
+    <div id="stats-bar">Chargement des stages...</div>
 
-  <!-- Modale proposition -->
-  <div id="modal-proposer">
-    <div class="modal-box">
-      <button class="modal-close" onclick="document.getElementById('modal-proposer').style.display='none'">&times;</button>
-      <h2 id="txt-modal-title" style="font-size: 1.15rem; color: var(--primary); margin-bottom: 6px;">Proposer un séminaire</h2>
-      <p id="txt-modal-desc" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">
-        Sélectionnez le mode de transmission qui vous convient :
-      </p>
+    <div id="stage-list"></div>
 
-      <a class="option-card" href="https://forms.gle/Fv8C4q4dTvhDTQuF7" target="_blank" onclick="document.getElementById('modal-proposer').style.display='none'">
-        <span style="font-size: 1.6rem;">📝</span>
-        <div>
-          <div id="txt-form-title" style="font-weight: 600; font-size: 0.9rem; color: var(--accent);">Remplir le formulaire en ligne</div>
-          <div id="txt-form-sub" style="font-size: 0.75rem; color: var(--text-muted);">Idéal pour déclarer un stage ou réserver une date</div>
-        </div>
+    <div class="sidebar-footer">
+      <div>Projet benevole, sans publicite. Les contributions financent le nom de domaine et la maintenance.</div>
+      <div id="gc-counter"></div>
+      <!-- Remplace 'ton-identifiant' par ton vrai identifiant Ko-fi -->
+      <a href="https://ko-fi.com/ton-identifiant" target="_blank" rel="noopener noreferrer" class="kofi-btn">
+        🍵 Soutenir le projet / Offrir un the
       </a>
-
-      <a id="mail-link" class="option-card" href="mailto:bgruberca@gmail.com?subject=Nouveau%20s%C3%A9minaire%20A%C3%AFkido%20-%20Affiche&body=Bonjour,%0D%0A%0D%0AVeuillez%20trouver%20en%20pi%C3%A8ce%20jointe%20l'affiche%20du%20stage%20%C3%A0%20ajouter%20au%20registre.%0D%0A%0D%0AD%C3%A9tails%20compl%C3%A9mentaires%20:%0D%0A-%20Dojo%20h%C3%B4te%20:%0D%0A-%20Ville%20:%0D%0A-%20Dates%20:%0D%0A-%20Lien%20web%20/page%20:%20" onclick="document.getElementById('modal-proposer').style.display='none'">
-        <span style="font-size: 1.6rem;">✉️</span>
-        <div>
-          <div id="txt-mail-title" style="font-weight: 600; font-size: 0.9rem; color: var(--accent);">Envoyer l'affiche par courriel</div>
-          <div id="txt-mail-sub" style="font-size: 0.75rem; color: var(--text-muted);">Transmettre vos informations à bgruberca@gmail.com</div>
-        </div>
-      </a>
     </div>
-  </div>
+  </aside>
 
-  <!-- Barre de filtres -->
-  <div id="filter-bar">
-    <label><strong id="txt-filter-label">Filtrer :</strong></label>
-    <select id="filter-month"><option value="ALL">Tous les mois</option></select>
+  <main id="map"></main>
 
-    <!-- Champ combiné liste déroulante + saisie 3 lettres pour les intervenants -->
-    <div class="searchable-wrapper">
-      <input type="text" id="filter-sensei" class="searchable-input" list="sensei-datalist" placeholder="Tous les intervenants" autocomplete="off" />
-      <button type="button" id="clear-sensei" class="clear-input-btn" title="Effacer" onclick="clearSearchFilter('filter-sensei')">✕</button>
-      <datalist id="sensei-datalist"></datalist>
-    </div>
-
-    <!-- Champ combiné liste déroulante + saisie 3 lettres pour les villes -->
-    <div class="searchable-wrapper">
-      <input type="text" id="filter-city" class="searchable-input" list="city-datalist" placeholder="Toutes régions / villes" autocomplete="off" />
-      <button type="button" id="clear-city" class="clear-input-btn" title="Effacer" onclick="clearSearchFilter('filter-city')">✕</button>
-      <datalist id="city-datalist"></datalist>
-    </div>
-
-    <!-- Géolocalisation ("Ma position", repli sur Lesneven 15 000 km si position bloquée) -->
-    <button type="button" id="btn-near-me" class="btn-geo" onclick="toggleGeolocation()">
-      <span id="txt-near-me">📍 Ma position</span>
-    </button>
-    <select id="filter-radius" class="filter-control" style="display:none;">
-      <option value="0" id="opt-radius-0" style="display:none;">Ville exacte (0 km)</option>
-      <option value="100">100 km</option>
-      <option value="250">250 km</option>
-      <option value="500">500 km</option>
-      <option value="1000">1000 km</option>
-      <option value="2500">2500 km</option>
-      <option value="5000">5000 km</option>
-      <option value="10000">10 000 km</option>
-      <option value="15000" selected>15 000 km</option>
-    </select>
-
-    <!-- Archives -->
-    <label class="checkbox-label">
-      <input type="checkbox" id="check-archives" onchange="applyFilters()" />
-      <span id="txt-archives-label">Inclure les archives</span>
-    </label>
-
-    <div class="action-group">
-      <button type="button" id="btn-submit-action" class="btn-submit" onclick="document.getElementById('modal-proposer').style.display='flex'">
-        ➕ Proposer
-      </button>
-
-      <!-- Sélecteur à 3 boutons -->
-      <div class="view-toggles">
-        <button type="button" id="btn-map" class="toggle-btn active">🗺️ Carte</button>
-        <button type="button" id="btn-list" class="toggle-btn">📋 Liste</button>
-        <button type="button" id="btn-calendar" class="toggle-btn">📅 Calendrier</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Contenu -->
-  <div id="main-content">
-    
-    <!-- VUE CARTE -->
-    <div id="view-map-container">
-      <div id="map"></div>
-      <div id="desktop-sidebar">
-        <h2 style="font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 12px; letter-spacing: 0.5px;">Séminaires</h2>
-        <div id="sidebar-seminar-list">Chargement des données...</div>
-      </div>
-    </div>
-
-    <!-- VUE LISTE (100% de largeur) -->
-    <div id="view-list-container">
-      <div class="list-wrapper">
-        <h2 id="txt-full-list-title" style="font-size: 1.1rem; color: var(--primary); margin-bottom: 16px;">Séminaires au programme</h2>
-        <div id="full-seminar-list">Chargement des données...</div>
-      </div>
-    </div>
-
-    <!-- VUE CALENDRIER -->
-    <div id="view-calendar-container">
-      <div id="calendar"></div>
-    </div>
-
-  </div>
-
+  <!-- Leaflet & MarkerCluster JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
   <script>
-    const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTVMwEz1lYueWe_Bkc8EPwVhoyhyIg3CxkFgsGZLSt9QoIBm5h2pZuU3s_GAgCBje0QUsriGq4B8mul/pub?gid=0&single=true&output=csv";
+    // =========================================================================
+    // CONFIGURATION : Mets ici ton chemin local ('data.tsv') ou ton lien Google Sheets TSV
+    // =========================================================================
+    const DATA_URL = 'data.tsv';
 
-    // Coordonnées par défaut : Rue Antoine de Saint-Exupéry, 29260 Lesneven, Bretagne
-    const LESNEVEN_FALLBACK_COORDS = { lat: 48.5734, lng: -4.3245, isFallback: true };
+    // Initialisation de la carte
+    const map = L.map('map').setView([35, 10], 2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
 
-    const US_STATES = new Set([
-      'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
-      'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
-      'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ',
-      'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC',
-      'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'
-    ]);
+    const markersCluster = L.markerClusterGroup();
+    map.addLayer(markersCluster);
 
-    const CA_PROVINCES = new Set([
-      'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'
-    ]);
-
-    const i18n = {
-      fr: {
-        siteTitle: "Séminaires d'Aïkido",
-        creditDev: "Développé par",
-        filterLabel: "Filtrer :",
-        allMonths: "Tous les mois",
-        allSensei: "Intervenant (3+ lettres)...",
-        allCities: "Ville / région (3+ lettres)...",
-        nearMe: "📍 Ma position",
-        locating: "⏳ Localisation...",
-        wholeMap: "🌍 Carte",
-        exactCity: "Ville exacte (0 km)",
-        userLocTitle: "📍 Ma position",
-        lesnevenFallbackTitle: "📍 Lesneven, Bretagne (position par défaut)",
-        userLocRadius: "Rayon de recherche :",
-        archivesLabel: "Inclure les archives",
-        btnSubmit: "➕ Proposer",
-        btnMap: "🗺️ Carte",
-        btnList: "📋 Liste",
-        btnCal: "📅 Calendrier",
-        fullListTitle: "Séminaires au programme",
-        noSeminar: "Aucun stage ne correspond aux critères sélectionnés.",
-        loading: "Chargement des séminaires...",
-        errorLoading: "⚠️ Impossible de charger les données du Google Sheet. Veuillez rafraîchir la page ou réessayer ultérieurement.",
-        modalTitle: "Proposer un séminaire",
-        modalDesc: "Sélectionnez le mode de transmission qui vous convient :",
-        formTitle: "Remplir le formulaire en ligne",
-        formSub: "Idéal pour déclarer un stage ou réserver une date",
-        mailTitle: "Envoyer l'affiche par courriel",
-        mailSub: "Transmettre vos informations à bgruberca@gmail.com",
-        labelTo: "au",
-        feeTBD: "Tarif à venir",
-        labelCalGoogle: "📅 Google Agenda",
-        labelShare: "🔗 Partager",
-        labelLink: "Page officielle →",
-        badgeReserved: "🔒 Date réservée",
-        badgeOpen: "Ouvert à tous styles",
-        badgePast: "Passé",
-        calLocale: "fr",
-        calToday: "Aujourd'hui",
-        calMonth: "Mois",
-        calList: "Agenda",
-        badgeThisMonth: "Ce mois-ci",
-        badge1to3: "1 à 3 mois",
-        badge4to6: "4 à 6 mois",
-        badge7plus: "7 mois +"
-      },
-      en: {
-        siteTitle: "Aikido Seminars",
-        creditDev: "Developed by",
-        filterLabel: "Filter:",
-        allMonths: "All months",
-        allSensei: "Instructor (3+ letters)...",
-        allCities: "City / region (3+ letters)...",
-        nearMe: "📍 My location",
-        locating: "⏳ Locating...",
-        wholeMap: "🌍 Map",
-        exactCity: "Exact city (0 km)",
-        userLocTitle: "📍 My location",
-        lesnevenFallbackTitle: "📍 Lesneven, Brittany (default location)",
-        userLocRadius: "Search radius:",
-        archivesLabel: "Include past events",
-        btnSubmit: "➕ Submit",
-        btnMap: "🗺️ Map",
-        btnList: "📋 List",
-        btnCal: "📅 Calendar",
-        fullListTitle: "Upcoming Seminars",
-        noSeminar: "No seminars match the selected criteria.",
-        loading: "Loading seminars...",
-        errorLoading: "⚠️ Unable to load Google Sheet data. Please refresh or try again later.",
-        modalTitle: "Submit a Seminar",
-        modalDesc: "Select your preferred transmission method:",
-        formTitle: "Fill out the online form",
-        formSub: "Ideal to submit an event or hold a date",
-        mailTitle: "Send the poster by email",
-        mailSub: "Send your flyer to bgruberca@gmail.com",
-        labelTo: "to",
-        feeTBD: "Fee TBD",
-        labelCalGoogle: "📅 Google Calendar",
-        labelShare: "🔗 Share",
-        labelLink: "Official Page →",
-        badgeReserved: "🔒 Date Reserved",
-        badgeOpen: "Open to all styles",
-        badgePast: "Past event",
-        calLocale: "en",
-        calToday: "Today",
-        calMonth: "Month",
-        calList: "List",
-        badgeThisMonth: "This month",
-        badge1to3: "1 to 3 months",
-        badge4to6: "4 to 6 months",
-        badge7plus: "7+ months"
-      }
-    };
-
-    let currentLang = 'fr';
+    let allStages = [];
     let userLocation = null;
-    let isLocating = false;
-    let cityCoordsMap = {};
-    let knownSenseis = new Set();
-    let knownCities = new Set();
     let userMarker = null;
-    let userRadiusCircle = null;
-    let allSeminars = [];
-    let markersMap = {};
-    let calendar = null;
-    let dataLoaded = false;
+    const markerById = {};
 
-    // Normalise les chaînes pour comparer sans tenir compte des accents ni des majuscules
+    // =========================================================================
+    // UTILITAIRES : Normalisation (sans accents) & Distance Haversine
+    // =========================================================================
     function normalizeText(str) {
       return (str || '')
-        .toString()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .trim();
     }
 
-    // Initialisation Carte Leaflet
-    const map = L.map('map', {
-      minZoom: 3
-    }).setView([LESNEVEN_FALLBACK_COORDS.lat, LESNEVEN_FALLBACK_COORDS.lng], 3);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '© OpenStreetMap'
-    }).addTo(map);
-
-    // Groupe de clusters régionaux
-    const markersLayer = L.markerClusterGroup({
-      maxClusterRadius: 48,
-      disableClusteringAtZoom: 11,
-      spiderfyOnMaxZoom: true,
-      showCoverageOnHover: false,
-      zoomToBoundsOnClick: true,
-      iconCreateFunction: function(cluster) {
-        const childMarkers = cluster.getAllChildMarkers();
-        let totalSeminars = 0;
-        childMarkers.forEach(m => {
-          totalSeminars += (m.options.seminarCount || 1);
-        });
-
-        let sizeClass = 'small';
-        let pixelSize = 32;
-        if (totalSeminars >= 15) {
-          sizeClass = 'large';
-          pixelSize = 40;
-        } else if (totalSeminars >= 5) {
-          sizeClass = 'medium';
-          pixelSize = 36;
-        }
-
-        return L.divIcon({
-          className: 'region-cluster-wrapper',
-          html: `<div class="region-cluster-bubble ${sizeClass}" style="width:${pixelSize}px; height:${pixelSize}px;">${totalSeminars}</div>`,
-          iconSize: [pixelSize, pixelSize],
-          iconAnchor: [pixelSize / 2, pixelSize / 2]
-        });
-      }
-    });
-    markersLayer.addTo(map);
-
-    window.addEventListener('load', () => {
-      setTimeout(() => map.invalidateSize(), 250);
-    });
-
-    function formatDistanceLabel(km) {
-      if (km >= 10000) {
-        return km.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' km';
-      }
-      return `${km} km`;
-    }
-
-    function updateGeoButtonLabel() {
-      const t = i18n[currentLang];
-      const btnText = document.getElementById('txt-near-me');
-      const radiusVal = parseFloat(document.getElementById('filter-radius').value) || 0;
-      if (isLocating) {
-        btnText.textContent = t.locating;
-      } else if (userLocation && !userLocation.isFallback && radiusVal < 15000) {
-        btnText.textContent = t.wholeMap;
-      } else {
-        btnText.textContent = t.nearMe;
-      }
-    }
-
-    function applyLesnevenFallback(shouldCenter = true) {
-      const btn = document.getElementById('btn-near-me');
-      const radiusSelect = document.getElementById('filter-radius');
-      const optZero = document.getElementById('opt-radius-0');
-      const cityInput = document.getElementById('filter-city');
-
-      userLocation = { ...LESNEVEN_FALLBACK_COORDS };
-      btn.classList.add('active');
-      cityInput.value = '';
-      document.getElementById('clear-city').style.display = 'none';
-      optZero.style.display = 'none';
-      radiusSelect.value = '15000';
-      radiusSelect.style.display = 'inline-block';
-      updateGeoButtonLabel();
-      applyFilters(shouldCenter);
-    }
-
-    function updateReferenceMarker(refPoint, radiusKm, shouldFitBounds = false) {
-      if (userMarker) {
-        map.removeLayer(userMarker);
-        userMarker = null;
-      }
-      if (userRadiusCircle) {
-        map.removeLayer(userRadiusCircle);
-        userRadiusCircle = null;
-      }
-
-      if (!refPoint) return;
-
-      const t = i18n[currentLang];
-
-      const userIcon = L.divIcon({
-        className: 'user-location-wrapper',
-        html: `<div class="user-location-pin">
-                 <div class="user-location-pulse"></div>
-                 <div class="user-location-dot"></div>
-               </div>`,
-        iconSize: [22, 22],
-        iconAnchor: [11, 11]
-      });
-
-      userMarker = L.marker([refPoint.lat, refPoint.lng], {
-        icon: userIcon,
-        zIndexOffset: 1000
-      }).addTo(map);
-
-      const popupLabel = refPoint.label || t.userLocTitle;
-      const radiusLine = radiusKm > 0 ? `<br>${t.userLocRadius} ${formatDistanceLabel(radiusKm)}` : '';
-
-      userMarker.bindPopup(
-        `<div class="popup-content">
-           <strong>${popupLabel}</strong>${radiusLine}
-         </div>`
-      );
-
-      if (radiusKm >= 5000) {
-        if (shouldFitBounds) {
-          map.invalidateSize();
-          map.setView([refPoint.lat, refPoint.lng], 3);
-        }
-      } else if (radiusKm > 0) {
-        userRadiusCircle = L.circle([refPoint.lat, refPoint.lng], {
-          radius: radiusKm * 1000,
-          color: '#2563eb',
-          weight: 1.5,
-          opacity: 0.5,
-          fillColor: '#3b82f6',
-          fillOpacity: 0.08,
-          interactive: false
-        }).addTo(map);
-
-        if (shouldFitBounds) {
-          map.invalidateSize();
-          map.fitBounds(userRadiusCircle.getBounds(), { padding: [30, 30] });
-          userMarker.openPopup();
-        }
-      } else if (shouldFitBounds) {
-        map.invalidateSize();
-        map.flyTo([refPoint.lat, refPoint.lng], 11);
-      }
-    }
-
-    function getStageTimelineInfo(startDateStr, isPast, isReserved) {
-      if (isPast) return { color: '#94a3b8', textColor: '#ffffff', key: 'badgePast' };
-      if (isReserved) return { color: '#64748b', textColor: '#ffffff', key: 'badgeReserved' };
-      if (!startDateStr) return { color: '#2563eb', textColor: '#ffffff', key: null };
-
-      const now = new Date();
-      const target = new Date(startDateStr);
-      if (isNaN(target.getTime())) return { color: '#2563eb', textColor: '#ffffff', key: null };
-
-      const monthDiff = (target.getFullYear() - now.getFullYear()) * 12 + (target.getMonth() - now.getMonth());
-
-      if (monthDiff <= 0) {
-        return { color: '#e53935', textColor: '#ffffff', key: 'badgeThisMonth' };
-      }
-      if (monthDiff >= 1 && monthDiff <= 3) {
-        return { color: '#fb8c00', textColor: '#ffffff', key: 'badge1to3' };
-      }
-      if (monthDiff >= 4 && monthDiff <= 6) {
-        return { color: '#eab308', textColor: '#000000', key: 'badge4to6' };
-      }
-      return { color: '#16a34a', textColor: '#ffffff', key: 'badge7plus' };
-    }
-
-    function formatFeeWithCurrency(feeString, provinceOrState, fullAddress) {
-      if (!feeString || feeString.trim() === '') return '';
-      let fee = feeString.trim();
-
-      if (fee.toUpperCase().includes('CAD') || fee.toUpperCase().includes('USD')) {
-        return fee;
-      }
-
-      const region = (provinceOrState || '').trim().toUpperCase();
-      const address = (fullAddress || '').trim().toUpperCase();
-
-      const isCanada = CA_PROVINCES.has(region) || 
-                       address.includes('CANADA') || 
-                       /\b[A-Z]\d[A-Z]\s?\d[A-Z]\d\b/.test(address);
-
-      const isUSA = US_STATES.has(region) || 
-                    address.includes('USA') || 
-                    address.includes('UNITED STATES') || 
-                    /\b\d{5}(-\d{4})?\b/.test(address);
-
-      let currencySuffix = '';
-      if (isCanada) {
-        currencySuffix = 'CAD';
-      } else if (isUSA) {
-        currencySuffix = 'USD';
-      }
-
-      if (currencySuffix) {
-        if (fee.startsWith('$')) {
-          fee = fee.substring(1).trim() + ` $ ${currencySuffix}`;
-        } else if (fee.includes('$')) {
-          fee = fee.replace('$', '').trim() + ` $ ${currencySuffix}`;
-        } else {
-          fee = fee + ` $ ${currencySuffix}`;
-        }
-      }
-
-      return fee;
-    }
-
-    function getDistanceFromLatLonInKm(lat1, lon1, lat2, lon2) {
+    function haversineKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return R * c;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    function isSeminarPast(dateFinStr) {
-      if (!dateFinStr) return false;
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const end = new Date(dateFinStr);
-      end.setHours(23, 59, 59, 999);
-      return end < today;
+    function formatDateFr(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
     }
 
-    function formatGoogleCalendarUrl(item) {
-      const title = encodeURIComponent((item['Titre du séminaire'] || item['Intervenant (Sensei)'] || 'Stage Aïkido'));
-      const start = (item['Date Début'] || '').replace(/-/g, '');
-      let end = (item['Date Fin'] || item['Date Début'] || '').replace(/-/g, '');
-      if (end) {
-        const d = new Date(item['Date Fin'] || item['Date Début']);
-        d.setDate(d.getDate() + 1);
-        end = d.toISOString().split('T')[0].replace(/-/g, '');
-      }
-      const loc = encodeURIComponent([item['Dojo Hôte'], item['Adresse Civique'], item['Ville']].filter(Boolean).join(', '));
-      const details = encodeURIComponent((item['Lien Inscription / Web'] ? item['Lien Inscription / Web'] + "\n\n" : "") + (item['Notes / Remarques'] || ''));
-      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&location=${loc}&details=${details}`;
+    // =========================================================================
+    // GENERATION DES LIENS CALENDRIER (Google Calendar + Fichier .ics)
+    // =========================================================================
+    function escapeIcsText(text) {
+      return (text || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\r?\n/g, '\\n');
     }
 
-    function copySeminarLink(id) {
-      const url = `${window.location.origin}${window.location.pathname}#${id}`;
-      navigator.clipboard.writeText(url).then(() => {
-        alert(currentLang === 'fr' ? "Lien copié dans le presse-papier !" : "Link copied to clipboard!");
-      });
-    }
+    function buildCalendarButtons(stage) {
+      if (!stage.dateDebut) return '';
 
-    function initDefaultGeolocation() {
-      const btn = document.getElementById('btn-near-me');
-      const radiusSelect = document.getElementById('filter-radius');
-      const optZero = document.getElementById('opt-radius-0');
-      const cityInput = document.getElementById('filter-city');
+      const startClean = stage.dateDebut.replace(/-/g, '');
+      const endRaw = stage.dateFin || stage.dateDebut;
 
-      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-        applyLesnevenFallback(true);
-        return;
-      }
+      // Dans Google Calendar et le format iCalendar (.ics), la date de fin d'un evenement
+      // sur la journee entiere (VALUE=DATE) est exclusive : il faut ajouter +1 jour.
+      const endDateObj = new Date(endRaw + 'T12:00:00');
+      endDateObj.setDate(endDateObj.getDate() + 1);
+      const endClean = endDateObj.toISOString().slice(0, 10).replace(/-/g, '');
 
-      if (!navigator.geolocation) {
-        applyLesnevenFallback(true);
-        return;
-      }
+      const title = stage.titre || `Stage Aikido - ${stage.intervenant}`;
+      const location = stage.adresse || stage.ville || '';
 
-      isLocating = true;
-      updateGeoButtonLabel();
+      // Construction des details complets
+      const detailLines = [];
+      if (stage.intervenant) detailLines.push(`Intervenant : ${stage.intervenant} (${stage.grade || ''})`);
+      if (stage.dojo) detailLines.push(`Dojo / Organisateur : ${stage.dojo}`);
+      if (stage.horaires) detailLines.push(`Horaires : ${stage.horaires}`);
+      if (stage.tarifComplet) detailLines.push(`Tarif : ${stage.tarifComplet} ${stage.devise || ''}`);
+      if (stage.contact) detailLines.push(`Contact : ${stage.contact}`);
+      if (stage.lienWeb) detailLines.push(`Web : ${stage.lienWeb}`);
+      if (stage.notes) detailLines.push(`\n${stage.notes}`);
+      const detailsText = detailLines.join('\n');
 
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          isLocating = false;
-          userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, isFallback: false };
-          btn.classList.add('active');
-          cityInput.value = '';
-          document.getElementById('clear-city').style.display = 'none';
-          optZero.style.display = 'none';
-          radiusSelect.value = '15000';
-          radiusSelect.style.display = 'inline-block';
-          updateGeoButtonLabel();
-          applyFilters(true);
-        },
-        () => {
-          isLocating = false;
-          applyLesnevenFallback(true);
-        },
-        {
-          enableHighAccuracy: false,
-          timeout: 8000,
-          maximumAge: 300000
-        }
-      );
-    }
+      // 1. Lien Google Calendar
+      const googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE` +
+        `&text=${encodeURIComponent(title)}` +
+        `&dates=${startClean}/${endClean}` +
+        `&location=${encodeURIComponent(location)}` +
+        `&details=${encodeURIComponent(detailsText)}`;
 
-    function toggleGeolocation() {
-      if (isLocating) return;
+      // 2. Fichier .ics universel (Apple Calendar, Outlook, Android/iOS)
+      const icsLines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Carte Aikido Stages//FR',
+        'CALSCALE:GREGORIAN',
+        'BEGIN:VEVENT',
+        `UID:${stage.id || startClean}@carte-aikido-stages`,
+        `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`,
+        `DTSTART;VALUE=DATE:${startClean}`,
+        `DTEND;VALUE=DATE:${endClean}`,
+        `SUMMARY:${escapeIcsText(title)}`,
+        `LOCATION:${escapeIcsText(location)}`,
+        `DESCRIPTION:${escapeIcsText(detailsText)}`,
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
 
-      const btn = document.getElementById('btn-near-me');
-      const radiusSelect = document.getElementById('filter-radius');
-      const optZero = document.getElementById('opt-radius-0');
-      const cityInput = document.getElementById('filter-city');
+      const icsDataUri = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(icsLines);
+      const fileName = `${stage.id || 'stage-aikido'}.ics`;
 
-      if (userLocation && !userLocation.isFallback) {
-        const currentRadius = parseFloat(radiusSelect.value) || 15000;
-        if (currentRadius >= 15000) {
-          radiusSelect.value = '2500';
-        } else {
-          radiusSelect.value = '15000';
-        }
-        btn.classList.add('active');
-        updateGeoButtonLabel();
-        applyFilters(true);
-        return;
-      }
-
-      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-        applyLesnevenFallback(true);
-        return;
-      }
-
-      if (!navigator.geolocation) {
-        applyLesnevenFallback(true);
-        return;
-      }
-
-      isLocating = true;
-      updateGeoButtonLabel();
-
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          isLocating = false;
-          userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, isFallback: false };
-          btn.classList.add('active');
-          cityInput.value = '';
-          document.getElementById('clear-city').style.display = 'none';
-          optZero.style.display = 'none';
-          radiusSelect.value = '15000';
-          radiusSelect.style.display = 'inline-block';
-          updateGeoButtonLabel();
-          applyFilters(true);
-        },
-        () => {
-          isLocating = false;
-          applyLesnevenFallback(true);
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 12000,
-          maximumAge: 60000
-        }
-      );
-    }
-
-    // Gestion de la saisie (3+ lettres ou sélection dans la liste) et du bouton effacer
-    function clearSearchFilter(inputId) {
-      const input = document.getElementById(inputId);
-      input.value = '';
-      if (inputId === 'filter-sensei') {
-        document.getElementById('clear-sensei').style.display = 'none';
-        applyFilters(false);
-      } else if (inputId === 'filter-city') {
-        document.getElementById('clear-city').style.display = 'none';
-        onCityFilterInput();
-      }
-    }
-
-    function onSenseiFilterInput() {
-      const input = document.getElementById('filter-sensei');
-      const val = input.value.trim();
-      document.getElementById('clear-sensei').style.display = val.length > 0 ? 'block' : 'none';
-
-      // Applique le filtre dès que l'utilisateur a tapé au moins 3 lettres, sélectionné une option exacte ou vidé le champ
-      if (val.length === 0 || val.length >= 3 || knownSenseis.has(val)) {
-        applyFilters(false);
-      }
-    }
-
-    function onCityFilterInput() {
-      const cityInput = document.getElementById('filter-city');
-      const radiusSelect = document.getElementById('filter-radius');
-      const optZero = document.getElementById('opt-radius-0');
-      const btnNearMe = document.getElementById('btn-near-me');
-
-      const val = cityInput.value.trim();
-      document.getElementById('clear-city').style.display = val.length > 0 ? 'block' : 'none';
-
-      const isExactCity = knownCities.has(val);
-      const isActiveQuery = isExactCity || val.length >= 3;
-
-      if (isActiveQuery) {
-        if (userLocation) {
-          userLocation = null;
-          btnNearMe.classList.remove('active');
-          updateGeoButtonLabel();
-        }
-        if (isExactCity) {
-          optZero.style.display = 'block';
-          radiusSelect.value = '0';
-          radiusSelect.style.display = 'inline-block';
-          applyFilters(true);
-        } else {
-          optZero.style.display = 'none';
-          radiusSelect.style.display = 'none';
-          applyFilters(false);
-        }
-      } else if (val.length === 0) {
-        optZero.style.display = 'none';
-        if (!userLocation) {
-          radiusSelect.style.display = 'none';
-        }
-        applyFilters(false);
-      }
-    }
-
-    function initCalendar() {
-      const calendarEl = document.getElementById('calendar');
-      calendar = new FullCalendar.Calendar(calendarEl, {
-        initialView: 'dayGridMonth',
-        locale: i18n[currentLang].calLocale,
-        headerToolbar: {
-          left: 'prev,next today',
-          center: 'title',
-          right: 'dayGridMonth,listMonth'
-        },
-        buttonText: {
-          today: i18n[currentLang].calToday,
-          month: i18n[currentLang].calMonth,
-          list: i18n[currentLang].calList
-        },
-        eventClick: function(info) {
-          const item = info.event.extendedProps.rawData;
-          const t = i18n[currentLang];
-          alert(
-            (item['Titre du séminaire'] || item['Intervenant (Sensei)']) + "\n\n" +
-            "Sensei : " + (item['Intervenant (Sensei)'] || 'N/C') + "\n" +
-            "Dates : " + item['Date Début'] + " " + t.labelTo + " " + item['Date Fin'] + "\n" +
-            "Lieu : " + item['Dojo Hôte'] + " (" + item['Ville'] + ")"
-          );
-        }
-      });
-      calendar.render();
-    }
-
-    function populateDropdowns(items) {
-      const monthSelect = document.getElementById('filter-month');
-      const senseiDatalist = document.getElementById('sensei-datalist');
-      const cityDatalist = document.getElementById('city-datalist');
-      const senseiInput = document.getElementById('filter-sensei');
-      const cityInput = document.getElementById('filter-city');
-
-      const savedMonth = monthSelect.value;
-
-      const months = new Set();
-      knownSenseis = new Set();
-      knownCities = new Set();
-      const cityCoordsAccumulator = {};
-
-      items.forEach(item => {
-        if (item['Date Début'] && item['Date Début'].length >= 7) months.add(item['Date Début'].substring(0, 7));
-        if (item['Intervenant (Sensei)'] && item['Intervenant (Sensei)'].trim() !== '') {
-          item['Intervenant (Sensei)'].split(',').forEach(s => knownSenseis.add(s.trim()));
-        }
-        const lieu = [item['Ville'], item['Province / Région']].filter(Boolean).join(', ');
-        if (lieu) {
-          knownCities.add(lieu);
-          const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
-          const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
-          if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-            if (!cityCoordsAccumulator[lieu]) {
-              cityCoordsAccumulator[lieu] = { sumLat: 0, sumLng: 0, count: 0 };
-            }
-            cityCoordsAccumulator[lieu].sumLat += lat;
-            cityCoordsAccumulator[lieu].sumLng += lng;
-            cityCoordsAccumulator[lieu].count += 1;
-          }
-        }
-      });
-
-      cityCoordsMap = {};
-      Object.keys(cityCoordsAccumulator).forEach(lieu => {
-        const acc = cityCoordsAccumulator[lieu];
-        cityCoordsMap[lieu] = {
-          lat: acc.sumLat / acc.count,
-          lng: acc.sumLng / acc.count
-        };
-      });
-
-      const t = i18n[currentLang];
-      monthSelect.innerHTML = `<option value="ALL">${t.allMonths}</option>`;
-      Array.from(months).sort().forEach(ym => {
-        const opt = document.createElement('option');
-        opt.value = ym;
-        const d = new Date(ym + "-01T12:00:00");
-        opt.textContent = d.toLocaleDateString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { month: 'long', year: 'numeric' });
-        monthSelect.appendChild(opt);
-      });
-
-      senseiInput.placeholder = t.allSensei;
-      senseiDatalist.innerHTML = '';
-      Array.from(knownSenseis).sort((a,b) => a.localeCompare(b, currentLang)).forEach(s => {
-        const opt = document.createElement('option');
-        opt.value = s;
-        senseiDatalist.appendChild(opt);
-      });
-
-      cityInput.placeholder = t.allCities;
-      cityDatalist.innerHTML = '';
-      Array.from(knownCities).sort((a,b) => a.localeCompare(b, currentLang)).forEach(c => {
-        const opt = document.createElement('option');
-        opt.value = c;
-        cityDatalist.appendChild(opt);
-      });
-
-      if (Array.from(monthSelect.options).some(o => o.value === savedMonth)) monthSelect.value = savedMonth;
-    }
-
-    function createCardElement(item, index) {
-      const t = i18n[currentLang];
-      const isPast = isSeminarPast(item['Date Fin']);
-      const isReserved = (item['Statut'] || '').toLowerCase().includes('réserv');
-      const timeline = getStageTimelineInfo(item['Date Début'], isPast, isReserved);
-      const idEvent = item['ID Événement'] || `seminar-${index}`;
-      const feeFormatted = formatFeeWithCurrency(item['Tarif Complet'], item['Province / Région'], item['Adresse Civique']);
-      const isUniversal = (item['Public Cible'] || '').toLowerCase().includes('tous') || (item['Courant / Affiliation'] || '').toLowerCase().includes('ouvert');
-
-      const card = document.createElement('div');
-      card.className = `card ${isReserved ? 'reserved-card' : ''} ${isPast ? 'past-card' : ''}`;
-      card.id = `card-${idEvent}`;
-      card.style.borderLeftColor = timeline.color;
-
-      const delayBadgeText = (timeline.key && t[timeline.key]) ? t[timeline.key] : null;
-
-      card.innerHTML = `
-        <div class="badge-container">
-          <span class="badge ${isReserved ? 'badge-reserved' : ''}">${isReserved ? t.badgeReserved : (item['Courant / Affiliation'] || 'Aïkido')}</span>
-          ${delayBadgeText && !isPast && !isReserved ? `<span class="badge badge-delay" style="background:${timeline.color}; color:${timeline.textColor};">${delayBadgeText}</span>` : ''}
-          ${isUniversal ? `<span class="badge badge-open">${t.badgeOpen}</span>` : ''}
-          ${isPast ? `<span class="badge badge-past">${t.badgePast}</span>` : ''}
-        </div>
-        <h3>${item['Titre du séminaire'] || item['Intervenant (Sensei)']}</h3>
-        <div class="card-meta">👤 <strong>${item['Intervenant (Sensei)'] || 'Sensei'}</strong> ${item['Titre / Grade'] ? `(${item['Titre / Grade']})` : ''}</div>
-        <div class="card-meta">📅 ${item['Date Début']} ${t.labelTo} ${item['Date Fin']}</div>
-        <div class="card-meta">📍 ${item['Dojo Hôte']} (${[item['Ville'], item['Province / Région']].filter(Boolean).join(', ')})</div>
-        ${!isReserved ? `<div class="card-price">💰 ${feeFormatted || t.feeTBD}</div>` : ''}
-        
-        <div class="card-actions">
-          <button class="btn-card-action" onclick="copySeminarLink('${idEvent}')">${t.labelShare}</button>
-          <a class="btn-card-action" href="${formatGoogleCalendarUrl(item)}" target="_blank">${t.labelCalGoogle}</a>
-          ${item['Lien Inscription / Web'] ? `<a class="btn-card-action" href="${item['Lien Inscription / Web']}" target="_blank" style="color:var(--accent);">${t.labelLink}</a>` : ''}
+      return `
+        <div class="cal-actions">
+          <a href="${googleUrl}" target="_blank" rel="noopener noreferrer" class="cal-btn cal-google" title="Ajouter a Google Agenda">
+            📅 Google Agenda
+          </a>
+          <a href="${icsDataUri}" download="${fileName}" class="cal-btn cal-ics" title="Telecharger pour Apple Calendar ou Outlook">
+            📥 Apple / Outlook (.ics)
+          </a>
         </div>
       `;
-
-      return { card, idEvent };
     }
 
-    function renderView(items, activeRefPoint = null, activeRadiusKm = 0, centerOnRef = false) {
-      markersLayer.clearLayers();
-      markersMap = {};
-      const sidebarContainer = document.getElementById('sidebar-seminar-list');
-      const fullListContainer = document.getElementById('full-seminar-list');
-      sidebarContainer.innerHTML = '';
-      fullListContainer.innerHTML = '';
-      const t = i18n[currentLang];
+    // =========================================================================
+    // PARSING DU FICHIER TSV (24 colonnes standard)
+    // =========================================================================
+    function parseTSV(tsvText) {
+      const lines = tsvText.split(/\r?\n/).filter(line => line.trim() !== '');
+      if (lines.length === 0) return [];
 
-      if (calendar) {
-        calendar.removeAllEvents();
-        const events = items.map(item => {
-          let endDate = item['Date Fin'];
-          if (endDate) {
-            let d = new Date(endDate);
-            d.setDate(d.getDate() + 1);
-            endDate = d.toISOString().split('T')[0];
-          }
-          const isPast = isSeminarPast(item['Date Fin']);
-          const isReserved = (item['Statut'] || '').toLowerCase().includes('réserv');
-          const timeline = getStageTimelineInfo(item['Date Début'], isPast, isReserved);
+      // Detecte si la premiere ligne est un en-tete
+      const firstCols = lines[0].split('\t');
+      const startIndex = (firstCols[0].toLowerCase().includes('id') || firstCols[1].toLowerCase().includes('statut')) ? 1 : 0;
 
-          return {
-            title: (isReserved ? "🔒 " : "") + (item['Intervenant (Sensei)'] ? item['Intervenant (Sensei)'] + ' - ' : '') + (item['Titre du séminaire'] || 'Stage'),
-            start: item['Date Début'],
-            end: endDate,
-            backgroundColor: timeline.color,
-            borderColor: timeline.color,
-            textColor: timeline.textColor,
-            extendedProps: { rawData: item }
-          };
+      const parsed = [];
+      for (let i = startIndex; i < lines.length; i++) {
+        const c = lines[i].split('\t');
+        const statut = (c[1] || '').trim().toLowerCase();
+        // Ignore les lignes non publiees si le statut est renseigne
+        if (statut && statut !== 'publie' && statut !== 'publié') continue;
+
+        const lat = parseFloat((c[13] || '').replace('~', '').replace(',', '.'));
+        const lon = parseFloat((c[14] || '').replace('~', '').replace(',', '.'));
+        if (isNaN(lat) || isNaN(lon)) continue;
+
+        parsed.push({
+          id: (c[0] || '').trim(),
+          statut: (c[1] || '').trim(),
+          titre: (c[2] || '').trim(),
+          intervenant: (c[3] || '').trim(),
+          grade: (c[4] || '').trim(),
+          dojo: (c[5] || '').trim(),
+          affiliation: (c[6] || '').trim(),
+          dateDebut: (c[7] || '').trim(),
+          dateFin: (c[8] || '').trim(),
+          lieu: (c[9] || '').trim(),
+          ville: (c[10] || '').trim(),
+          region: (c[11] || '').trim(),
+          adresse: (c[12] || '').trim(),
+          lat: lat,
+          lon: lon,
+          tarifComplet: (c[15] || '').trim(),
+          tarifReduit: (c[16] || '').trim(),
+          devise: (c[17] || '').trim(),
+          publicCible: (c[18] || '').trim(),
+          horaires: (c[19] || '').trim(),
+          lienWeb: (c[20] || '').trim(),
+          contact: (c[21] || '').trim(),
+          affiche: (c[22] || '').trim(),
+          notes: (c[23] || '').trim()
         });
-        calendar.addEventSource(events);
+      }
+      return parsed;
+    }
+
+    // =========================================================================
+    // CONSTRUCTION DU CONTENU DE LA BULLE (POPUP)
+    // =========================================================================
+    function createPopupHTML(stage) {
+      const dateStr = (stage.dateDebut === stage.dateFin || !stage.dateFin)
+        ? formatDateFr(stage.dateDebut)
+        : `Du ${formatDateFr(stage.dateDebut)} au ${formatDateFr(stage.dateFin)}`;
+
+      let tarifHtml = '';
+      if (stage.tarifComplet) {
+        tarifHtml = `<div class="popup-row"><span class="popup-label">Tarif :</span> ${stage.tarifComplet} ${stage.devise}${stage.tarifReduit ? ` (reduit : ${stage.tarifReduit} ${stage.devise})` : ''}</div>`;
       }
 
-      if (items.length === 0) {
-        sidebarContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">${t.noSeminar}</p>`;
-        fullListContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">${t.noSeminar}</p>`;
-        updateReferenceMarker(activeRefPoint, activeRadiusKm, centerOnRef);
+      const webHtml = stage.lienWeb
+        ? `<div class="popup-row"><span class="popup-label">Web :</span> <a href="${stage.lienWeb}" target="_blank" rel="noopener noreferrer">Site / Inscription</a></div>`
+        : '';
+
+      const contactHtml = stage.contact
+        ? `<div class="popup-row"><span class="popup-label">Contact :</span> ${stage.contact}</div>`
+        : '';
+
+      const afficheHtml = stage.affiche
+        ? `<div class="popup-poster">
+             <a href="${stage.affiche}" target="_blank" rel="noopener noreferrer" title="Cliquer pour agrandir l'affiche">
+               <img src="${stage.affiche}" alt="Affiche ${stage.titre}" onload="if(this.closest('.leaflet-popup')) { map.eachLayer(l => { if(l.getPopup && l.isPopupOpen()) l.getPopup().update(); }); }">
+             </a>
+           </div>`
+        : '';
+
+      return `
+        <div class="popup-content">
+          <div class="popup-title">${stage.titre}</div>
+          <div class="popup-row"><span class="popup-label">Date :</span> ${dateStr}</div>
+          ${stage.intervenant ? `<div class="popup-row"><span class="popup-label">Sensei :</span> ${stage.intervenant} ${stage.grade ? `(${stage.grade})` : ''}</div>` : ''}
+          ${stage.dojo ? `<div class="popup-row"><span class="popup-label">Dojo :</span> ${stage.dojo}</div>` : ''}
+          <div class="popup-row"><span class="popup-label">Lieu :</span> ${stage.adresse || stage.ville}</div>
+          ${stage.horaires ? `<div class="popup-row"><span class="popup-label">Horaires :</span> ${stage.horaires}</div>` : ''}
+          ${tarifHtml}
+          ${webHtml}
+          ${contactHtml}
+          ${afficheHtml}
+          ${buildCalendarButtons(stage)}
+          ${stage.notes ? `<div class="popup-notes">${stage.notes}</div>` : ''}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // REMPLISSAGE DES FILTRES ET AFFICHAGE
+    // =========================================================================
+    function populateFilters(stages) {
+      const senseiSelect = document.getElementById('sensei-filter');
+      const citySelect = document.getElementById('city-filter');
+      const monthSelect = document.getElementById('month-filter');
+
+      const senseis = new Set();
+      const cities = new Set();
+      const months = new Set();
+
+      stages.forEach(s => {
+        if (s.intervenant) {
+          s.intervenant.split(',').forEach(name => senseis.add(name.trim()));
+        }
+        if (s.ville) cities.add(s.ville);
+        if (s.dateDebut && s.dateDebut.length >= 7) {
+          months.add(s.dateDebut.slice(0, 7)); // YYYY-MM
+        }
+      });
+
+      [...senseis].sort((a, b) => a.localeCompare(b)).forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        senseiSelect.appendChild(opt);
+      });
+
+      [...cities].sort((a, b) => a.localeCompare(b)).forEach(city => {
+        const opt = document.createElement('option');
+        opt.value = city;
+        opt.textContent = city;
+        citySelect.appendChild(opt);
+      });
+
+      const moisNoms = ['Janvier', 'Fevrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Aout', 'Septembre', 'Octobre', 'Novembre', 'Decembre'];
+      [...months].sort().forEach(ym => {
+        const [y, m] = ym.split('-');
+        const opt = document.createElement('option');
+        opt.value = ym;
+        opt.textContent = `${moisNoms[parseInt(m, 10) - 1]} ${y}`;
+        monthSelect.appendChild(opt);
+      });
+    }
+
+    function renderStages() {
+      const query = normalizeText(document.getElementById('search-input').value);
+      const selectedSensei = document.getElementById('sensei-filter').value;
+      const selectedCity = document.getElementById('city-filter').value;
+      const selectedMonth = document.getElementById('month-filter').value;
+      const maxRadius = parseFloat(document.getElementById('radius-filter').value) || 0;
+
+      markersCluster.clearLayers();
+      const listContainer = document.getElementById('stage-list');
+      listContainer.innerHTML = '';
+
+      const filtered = allStages.filter(s => {
+        if (selectedSensei && !s.intervenant.includes(selectedSensei)) return false;
+        if (selectedCity && s.ville !== selectedCity) return false;
+        if (selectedMonth && !s.dateDebut.startsWith(selectedMonth)) return false;
+
+        if (maxRadius > 0 && userLocation) {
+          const dist = haversineKm(userLocation.lat, userLocation.lon, s.lat, s.lon);
+          if (dist > maxRadius) return false;
+        }
+
+        if (query) {
+          const haystack = normalizeText(`${s.titre} ${s.intervenant} ${s.ville} ${s.dojo} ${s.affiliation} ${s.notes}`);
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      });
+
+      // Tri chronologique
+      filtered.sort((a, b) => a.dateDebut.localeCompare(b.dateDebut));
+
+      document.getElementById('stats-bar').textContent = `${filtered.length} stage(s) affiche(s)`;
+
+      filtered.forEach(stage => {
+        const marker = L.marker([stage.lat, stage.lon]);
+        marker.bindPopup(createPopupHTML(stage), { maxWidth: 320 });
+        markersCluster.addLayer(marker);
+        if (stage.id) markerById[stage.id] = marker;
+
+        // Carte dans la liste laterale
+        const card = document.createElement('div');
+        card.className = 'stage-card';
+        const dateLabel = (stage.dateDebut === stage.dateFin || !stage.dateFin)
+          ? formatDateFr(stage.dateDebut)
+          : `${formatDateFr(stage.dateDebut)} - ${formatDateFr(stage.dateFin)}`;
+
+        card.innerHTML = `
+          <div class="stage-card-date">${dateLabel}</div>
+          <div class="stage-card-title">${stage.titre}</div>
+          <div class="stage-card-meta">${stage.intervenant ? stage.intervenant + ' • ' : ''}${stage.ville}</div>
+        `;
+
+        card.addEventListener('click', () => {
+          markersCluster.zoomToShowLayer(marker, () => {
+            marker.openPopup();
+          });
+        });
+
+        listContainer.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // EVENEMENTS & GEOLOCALISATION
+    // =========================================================================
+    document.getElementById('search-input').addEventListener('input', renderStages);
+    document.getElementById('sensei-filter').addEventListener('change', renderStages);
+    document.getElementById('city-filter').addEventListener('change', renderStages);
+    document.getElementById('month-filter').addEventListener('change', renderStages);
+    document.getElementById('radius-filter').addEventListener('change', () => {
+      const radius = parseFloat(document.getElementById('radius-filter').value);
+      if (radius > 0 && !userLocation) {
+        locateUser();
+      } else {
+        renderStages();
+      }
+    });
+
+    function locateUser() {
+      if (!navigator.geolocation) {
+        alert("La geolocalisation n'est pas supportee par votre navigateur.");
         return;
       }
+      navigator.geolocation.getCurrentPosition(pos => {
+        userLocation = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.circleMarker([userLocation.lat, userLocation.lon], {
+          radius: 8,
+          color: '#0f766e',
+          fillColor: '#14b8a6',
+          fillOpacity: 0.9
+        }).addTo(map).bindPopup("Votre position");
 
-      const dojosGroups = {};
-
-      items.forEach((item, index) => {
-        const rawLat = (item['Latitude'] || '').toString().trim().replace(',', '.');
-        const rawLng = (item['Longitude'] || '').toString().trim().replace(',', '.');
-        const lat = parseFloat(rawLat);
-        const lng = parseFloat(rawLng);
-
-        const itemCardSidebar = createCardElement(item, index);
-        const itemCardFull = createCardElement(item, index);
-
-        sidebarContainer.appendChild(itemCardSidebar.card);
-        fullListContainer.appendChild(itemCardFull.card);
-
-        const hasValidCoords = !isNaN(lat) && !isNaN(lng) && !(lat === 0 && lng === 0) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
-        if (hasValidCoords) {
-          const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
-          if (!dojosGroups[key]) {
-            dojosGroups[key] = {
-              lat: lat,
-              lng: lng,
-              events: []
-            };
-          }
-          dojosGroups[key].events.push({
-            item: item,
-            cardSidebar: itemCardSidebar
-          });
+        map.setView([userLocation.lat, userLocation.lon], 6);
+        if (document.getElementById('radius-filter').value === "0") {
+          document.getElementById('radius-filter').value = "500";
         }
+        renderStages();
+      }, () => {
+        alert("Impossible d'obtenir votre position.");
       });
-
-      const markersToAdd = [];
-
-      Object.values(dojosGroups).forEach(group => {
-        const lat = group.lat;
-        const lng = group.lng;
-        const count = group.events.length;
-
-        const firstEvent = group.events[0].item;
-        const isPast = isSeminarPast(firstEvent['Date Fin']);
-        const isReserved = (firstEvent['Statut'] || '').toLowerCase().includes('réserv');
-        const timeline = getStageTimelineInfo(firstEvent['Date Début'], isPast, isReserved);
-
-        let markerIcon;
-
-        if (count > 1) {
-          markerIcon = L.divIcon({
-            className: 'custom-pin-multi',
-            html: `<div style="background-color:${timeline.color}; color:#fff; width:24px; height:24px; border-radius:50%; border:2px solid #fff; box-shadow:0 2px 5px rgba(0,0,0,0.4); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; font-family:sans-serif;">${count}</div>`,
-            iconSize: [24, 24],
-            iconAnchor: [12, 12]
-          });
-        } else {
-          markerIcon = L.divIcon({
-            className: 'custom-pin',
-            html: `<div style="background-color:${timeline.color}; width:16px; height:16px; border-radius:50%; border:2px solid #fff; box-shadow:0 2px 4px rgba(0,0,0,0.35);"></div>`,
-            iconSize: [16, 16],
-            iconAnchor: [8, 8]
-          });
-        }
-
-        const marker = L.marker([lat, lng], {
-          icon: markerIcon,
-          seminarCount: count
-        });
-
-        let popupHtml = `<div class="popup-content" style="max-height: 250px; overflow-y: auto;">`;
-        if (count > 1) {
-          popupHtml += `<div style="font-weight:700; color:var(--accent); margin-bottom:6px; border-bottom:1px solid #eee; padding-bottom:4px;">📍 ${count} séminaires à ce dojo :</div>`;
-        }
-
-        group.events.forEach((ev, idx) => {
-          const item = ev.item;
-          const feeFormatted = formatFeeWithCurrency(item['Tarif Complet'], item['Province / Région'], item['Adresse Civique']);
-          const itemReserved = (item['Statut'] || '').toLowerCase().includes('réserv');
-
-          popupHtml += `
-            <div style="${idx > 0 ? 'margin-top:8px; padding-top:8px; border-top:1px dashed #e2e8f0;' : ''}">
-              <strong>${item['Titre du séminaire'] || item['Intervenant (Sensei)']}</strong><br>
-              <em>${item['Intervenant (Sensei)'] || ''}</em><br>
-              📅 ${item['Date Début']} ${t.labelTo} ${item['Date Fin']}<br>
-              📍 ${item['Dojo Hôte']} (${item['Ville'] || ''})<br>
-              ${itemReserved ? `<strong>${t.badgeReserved}</strong>` : (feeFormatted ? `💰 ${feeFormatted}` : '')}
-            </div>
-          `;
-
-          markersMap[ev.cardSidebar.idEvent] = { marker, lat, lng };
-          ev.cardSidebar.card.onclick = (e) => {
-            if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A') return;
-            markersLayer.zoomToShowLayer(marker, () => {
-              marker.openPopup();
-            });
-          };
-        });
-
-        popupHtml += `</div>`;
-        marker.bindPopup(popupHtml);
-        markersToAdd.push(marker);
-      });
-
-      markersLayer.addLayers(markersToAdd);
-      updateReferenceMarker(activeRefPoint, activeRadiusKm, centerOnRef);
-
-      if (!window.location.hash && !centerOnRef) {
-        setTimeout(() => {
-          map.invalidateSize();
-          map.setView([LESNEVEN_FALLBACK_COORDS.lat, LESNEVEN_FALLBACK_COORDS.lng], 3);
-        }, 120);
-      }
-
-      if (window.location.hash) {
-        const hashId = window.location.hash.substring(1);
-        if (markersMap[hashId]) {
-          const targetMarker = markersMap[hashId].marker;
-          markersLayer.zoomToShowLayer(targetMarker, () => {
-            targetMarker.openPopup();
-          });
-        }
-      }
     }
 
-    function applyFilters(centerOnRef = false) {
-      const t = i18n[currentLang];
-      const month = document.getElementById('filter-month').value;
-      const senseiRaw = document.getElementById('filter-sensei').value.trim();
-      const cityRaw = document.getElementById('filter-city').value.trim();
-      const includeArchives = document.getElementById('check-archives').checked;
-      const radiusKm = parseFloat(document.getElementById('filter-radius').value) || 0;
+    document.getElementById('btn-locate').addEventListener('click', locateUser);
 
-      const senseiNorm = normalizeText(senseiRaw);
-      const cityNorm = normalizeText(cityRaw);
-      const isExactCity = knownCities.has(cityRaw);
-
-      let activeRefPoint = null;
-      if (userLocation) {
-        activeRefPoint = {
-          lat: userLocation.lat,
-          lng: userLocation.lng,
-          label: userLocation.isFallback ? t.lesnevenFallbackTitle : t.userLocTitle
-        };
-      } else if (isExactCity && cityCoordsMap[cityRaw]) {
-        activeRefPoint = {
-          lat: cityCoordsMap[cityRaw].lat,
-          lng: cityCoordsMap[cityRaw].lng,
-          label: `📍 ${cityRaw}`
-        };
-      }
-
-      const filtered = allSeminars.filter(item => {
-        const status = (item['Statut'] || '').trim().toLowerCase();
-        const isVisible = status === 'publié' || status.includes('réserv');
-        if (!isVisible) return false;
-
-        const isPast = isSeminarPast(item['Date Fin']);
-        if (!includeArchives && isPast) return false;
-
-        const ym = (item['Date Début'] || '').substring(0, 7);
-        const matchMonth = month === 'ALL' || ym === month;
-
-        const itemSenseiNorm = normalizeText(item['Intervenant (Sensei)']);
-        const matchSensei = senseiNorm.length < 3 && !knownSenseis.has(senseiRaw)
-          ? true
-          : itemSenseiNorm.includes(senseiNorm);
-
-        const lieu = [item['Ville'], item['Province / Région']].filter(Boolean).join(', ');
-        const lieuNorm = normalizeText(lieu);
-
-        let matchLocation = true;
-        if (userLocation) {
-          const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
-          const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
-          if (!isNaN(lat) && !isNaN(lng)) {
-            const dist = getDistanceFromLatLonInKm(userLocation.lat, userLocation.lng, lat, lng);
-            matchLocation = dist <= radiusKm;
-          } else {
-            matchLocation = false;
-          }
-        } else if (isExactCity) {
-          if (radiusKm === 0) {
-            matchLocation = lieu === cityRaw;
-          } else if (activeRefPoint) {
-            const lat = parseFloat((item['Latitude'] || '').toString().replace(',', '.'));
-            const lng = parseFloat((item['Longitude'] || '').toString().replace(',', '.'));
-            if (!isNaN(lat) && !isNaN(lng)) {
-              const dist = getDistanceFromLatLonInKm(activeRefPoint.lat, activeRefPoint.lng, lat, lng);
-              matchLocation = dist <= radiusKm;
-            } else {
-              matchLocation = lieu === cityRaw;
-            }
-          } else {
-            matchLocation = lieu === cityRaw;
-          }
-        } else if (cityNorm.length >= 3) {
-          matchLocation = lieuNorm.includes(cityNorm);
-        }
-
-        return matchMonth && matchSensei && matchLocation;
-      });
-
-      filtered.sort((a, b) => (a['Date Début'] || '').localeCompare(b['Date Début'] || ''));
-      renderView(filtered, activeRefPoint, radiusKm, centerOnRef);
-    }
-
-    function onRadiusChange() {
-      const btn = document.getElementById('btn-near-me');
-      if (userLocation) {
-        btn.classList.add('active');
-        updateGeoButtonLabel();
-      }
-      applyFilters(true);
-    }
-
-    function toggleLanguage() {
-      currentLang = currentLang === 'fr' ? 'en' : 'fr';
-      const t = i18n[currentLang];
-
-      document.getElementById('lang-btn').textContent = currentLang === 'fr' ? 'EN' : 'FR';
-      document.getElementById('txt-site-title').textContent = t.siteTitle;
-      document.getElementById('txt-credit-dev').textContent = t.creditDev;
-      document.getElementById('txt-filter-label').textContent = t.filterLabel;
-      updateGeoButtonLabel();
-      document.getElementById('opt-radius-0').textContent = t.exactCity;
-      document.getElementById('txt-archives-label').textContent = t.archivesLabel;
-      document.getElementById('btn-submit-action').textContent = t.btnSubmit;
-      document.getElementById('btn-map').textContent = t.btnMap;
-      document.getElementById('btn-list').textContent = t.btnList;
-      document.getElementById('btn-calendar').textContent = t.btnCal;
-      document.getElementById('txt-full-list-title').textContent = t.fullListTitle;
-
-      document.getElementById('txt-modal-title').textContent = t.modalTitle;
-      document.getElementById('txt-modal-desc').textContent = t.modalDesc;
-      document.getElementById('txt-form-title').textContent = t.formTitle;
-      document.getElementById('txt-form-sub').textContent = t.formSub;
-      document.getElementById('txt-mail-title').textContent = t.mailTitle;
-      document.getElementById('txt-mail-sub').textContent = t.mailSub;
-
-      if (calendar) {
-        calendar.setOption('locale', t.calLocale);
-        calendar.setOption('buttonText', { today: t.calToday, month: t.calMonth, list: t.calList });
-      }
-
-      const activeSeminars = allSeminars.filter(item => {
-        const s = (item['Statut'] || '').trim().toLowerCase();
-        return s === 'publié' || s.includes('réserv');
-      });
-      populateDropdowns(activeSeminars);
-      applyFilters(false);
-    }
-
-    const btnMap = document.getElementById('btn-map');
-    const btnList = document.getElementById('btn-list');
-    const btnCalendar = document.getElementById('btn-calendar');
-
-    const viewMap = document.getElementById('view-map-container');
-    const viewList = document.getElementById('view-list-container');
-    const viewCal = document.getElementById('view-calendar-container');
-
-    function setActiveView(activeBtn, showContainer) {
-      [btnMap, btnList, btnCalendar].forEach(b => b.classList.remove('active'));
-      [viewMap, viewList, viewCal].forEach(v => v.style.display = 'none');
-
-      activeBtn.classList.add('active');
-      showContainer.style.display = (showContainer === viewMap) ? 'flex' : 'block';
-    }
-
-    btnMap.addEventListener('click', () => {
-      setActiveView(btnMap, viewMap);
-      setTimeout(() => map.invalidateSize(), 50);
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      document.getElementById('search-input').value = '';
+      document.getElementById('sensei-filter').value = '';
+      document.getElementById('city-filter').value = '';
+      document.getElementById('month-filter').value = '';
+      document.getElementById('radius-filter').value = '0';
+      map.setView([35, 10], 2);
+      renderStages();
     });
 
-    btnList.addEventListener('click', () => {
-      setActiveView(btnList, viewList);
-    });
-
-    btnCalendar.addEventListener('click', () => {
-      setActiveView(btnCalendar, viewCal);
-      if (!calendar) initCalendar();
-      calendar.updateSize();
-      applyFilters(false);
-    });
-
-    document.getElementById('filter-month').addEventListener('change', () => applyFilters(false));
-    document.getElementById('filter-sensei').addEventListener('input', onSenseiFilterInput);
-    document.getElementById('filter-city').addEventListener('input', onCityFilterInput);
-    document.getElementById('filter-radius').addEventListener('change', onRadiusChange);
-
-    const loadTimeout = setTimeout(() => {
-      if (!dataLoaded) {
-        const err = `<p style="color:#b91c1c; font-size:0.85rem; padding:10px; background:#fef2f2; border-radius:6px;">${i18n[currentLang].errorLoading}</p>`;
-        document.getElementById('sidebar-seminar-list').innerHTML = err;
-        document.getElementById('full-seminar-list').innerHTML = err;
-      }
-    }, 5000);
-
-    Papa.parse(GOOGLE_SHEET_CSV_URL, {
-      download: true,
-      header: true,
-      skipEmptyLines: true,
-      complete: function(results) {
-        dataLoaded = true;
-        clearTimeout(loadTimeout);
-        allSeminars = results.data;
-        const activeSeminars = allSeminars.filter(item => {
-          const s = (item['Statut'] || '').trim().toLowerCase();
-          return s === 'publié' || s.includes('réserv');
-        });
-        populateDropdowns(activeSeminars);
-        initDefaultGeolocation();
-      },
-      error: function() {
-        dataLoaded = true;
-        clearTimeout(loadTimeout);
-        const err = `<p style="color:#b91c1c; font-size:0.85rem; padding:10px; background:#fef2f2; border-radius:6px;">${i18n[currentLang].errorLoading}</p>`;
-        document.getElementById('sidebar-seminar-list').innerHTML = err;
-        document.getElementById('full-seminar-list').innerHTML = err;
-      }
-    });
+    // =========================================================================
+    // CHARGEMENT INITIAL
+    // =========================================================================
+    fetch(DATA_URL)
+      .then(response => {
+        if (!response.ok) throw new Error('Erreur de chargement du fichier TSV');
+        return response.text();
+      })
+      .then(text => {
+        allStages = parseTSV(text);
+        populateFilters(allStages);
+        renderStages();
+      })
+      .catch(err => {
+        console.error(err);
+        document.getElementById('stats-bar').textContent = 'Erreur de chargement de data.tsv';
+      });
   </script>
+
+  <!-- Optionnel : Script GoatCounter pour les statistiques sans cookies -->
+  <!-- Remplace 'carte-aikido' par ton identifiant GoatCounter -->
+  <!-- <script data-goatcounter="https://carte-aikido.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script> -->
 </body>
 </html>
