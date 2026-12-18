@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Carte aikido stages</title>
 
+  <!-- GoatCounter Analytics -->
+  <script data-goatcounter="https://aikidoseminarmap.goatcounter.com/count"
+          async src="//gc.zgo.at/count.js"></script>
+
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
@@ -59,7 +63,27 @@
     .header-credit { font-size: 0.78rem; color: var(--text-muted); }
     .header-credit strong { color: var(--text-muted); font-weight: 600; }
     
-    .header-right { display: flex; align-items: center; gap: 14px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    /* Bouton Buy Me a Coffee */
+    .bmc-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 6px;
+      background-color: #FFDD00;
+      color: #111827;
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.2s ease, transform 0.1s ease;
+    }
+    .bmc-btn:hover {
+      background-color: #f5d000;
+      transform: translateY(-1px);
+    }
 
     .lang-btn {
       padding: 5px 10px;
@@ -426,7 +450,6 @@
       padding-top: 6px;
       border-top: 1px dashed var(--border);
     }
-    /* Dans une popup Leaflet, le menu s'ouvre vers le haut pour être immédiatement visible */
     .popup-content .cal-menu {
       top: auto;
       bottom: 100%;
@@ -517,6 +540,7 @@
       header { padding: 8px 12px; }
       .header-main h1 { font-size: 0.95rem; }
       .header-credit { font-size: 0.72rem; }
+      .bmc-btn { padding: 4px 8px; font-size: 0.75rem; }
       #filter-bar { padding: 8px 10px; gap: 6px; }
       #filter-bar > label:first-child { display: none; }
       #filter-country, .searchable-wrapper {
@@ -549,6 +573,9 @@
     </div>
 
     <div class="header-right">
+      <a id="bmc-btn" class="bmc-btn" href="https://buymeacoffee.com/aikidoseminarmap" target="_blank" rel="noopener noreferrer">
+        ☕ Soutenir
+      </a>
       <button id="lang-btn" class="lang-btn" onclick="toggleLanguage()">EN</button>
     </div>
   </header>
@@ -699,6 +726,7 @@
       fr: {
         siteTitle: "Carte aikido stages",
         creditDev: "Développé par",
+        btnSupport: "☕ Soutenir",
         filterLabel: "Filtrer :",
         allMonths: "Tous",
         customRangeOpt: "📅 De ... à ...",
@@ -749,6 +777,7 @@
       en: {
         siteTitle: "Carte aikido stages",
         creditDev: "Developed by",
+        btnSupport: "☕ Support",
         filterLabel: "Filter:",
         allMonths: "All",
         customRangeOpt: "📅 From ... to ...",
@@ -812,7 +841,6 @@
     let calendar = null;
     let dataLoaded = false;
 
-    // Ouverture / fermeture du menu déroulant "Ajouter au calendrier"
     function toggleCalMenu(event, btn) {
       event.stopPropagation();
       const menu = btn.nextElementSibling;
@@ -821,7 +849,6 @@
       });
       const isOpening = menu.classList.toggle('show');
       if (isOpening) {
-        // S'assure que le menu est bien visible dans la zone de scroll de la popup
         setTimeout(() => {
           menu.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }, 20);
@@ -834,7 +861,6 @@
       }
     });
 
-    // Normalise les chaînes pour comparer sans tenir compte des accents ni des majuscules
     function normalizeText(str) {
       return (str || '')
         .toString()
@@ -844,7 +870,6 @@
         .trim();
     }
 
-    // Extraction et normalisation du pays à partir de Adresse Civique (ou Province / Région)
     function extractCountry(item) {
       const addr = (item['Adresse Civique'] || '').trim();
       const region = (item['Province / Région'] || '').trim().toUpperCase();
@@ -885,7 +910,6 @@
       return '';
     }
 
-    // Initialisation Carte Leaflet
     const map = L.map('map', {
       minZoom: 3
     }).setView([LESNEVEN_FALLBACK_COORDS.lat, LESNEVEN_FALLBACK_COORDS.lng], 3);
@@ -895,7 +919,6 @@
       attribution: '© OpenStreetMap'
     }).addTo(map);
 
-    // Groupe de clusters régionaux
     const markersLayer = L.markerClusterGroup({
       maxClusterRadius: 48,
       disableClusteringAtZoom: 11,
@@ -1198,7 +1221,6 @@
       });
     }
 
-    // Gestion de la frise de mois et de la plage De ... à ...
     function selectTimelineMonth(value) {
       selectedMonth = value;
       const rangeWrapper = document.getElementById('date-range-wrapper');
@@ -1334,7 +1356,6 @@
       );
     }
 
-    // Gestion de la saisie (3+ lettres ou sélection dans la liste) et du bouton effacer
     function clearSearchFilter(inputId) {
       const input = document.getElementById(inputId);
       input.value = '';
@@ -1485,7 +1506,6 @@
 
       const t = i18n[currentLang];
 
-      // Construction de la frise horizontale par mois avec compteurs
       timelinePills.innerHTML = '';
 
       const allBtn = document.createElement('button');
@@ -1517,7 +1537,6 @@
       customBtn.onclick = () => selectTimelineMonth('CUSTOM');
       timelinePills.appendChild(customBtn);
 
-      // Menu des pays avec compteur
       countrySelect.innerHTML = `<option value="ALL">${t.allCountries}</option>`;
       Object.keys(countryCounts).sort((a, b) => a.localeCompare(b, currentLang)).forEach(c => {
         const opt = document.createElement('option');
@@ -1809,7 +1828,6 @@
         const isPast = isSeminarPast(item['Date Fin']);
         if (!includeArchives && isPast) return false;
 
-        // Filtre temporel : pilule mois ou plage De ... à ...
         let matchDate = true;
         if (selectedMonth === 'CUSTOM') {
           const start = item['Date Début'] || '';
@@ -1821,7 +1839,6 @@
           matchDate = ym === selectedMonth;
         }
 
-        // Filtre par pays
         const matchCountry = selectedCountry === 'ALL' || extractCountry(item) === selectedCountry;
 
         const itemSenseiNorm = normalizeText(item['Intervenant (Sensei)']);
@@ -1882,6 +1899,7 @@
       const t = i18n[currentLang];
 
       document.getElementById('lang-btn').textContent = currentLang === 'fr' ? 'EN' : 'FR';
+      document.getElementById('bmc-btn').textContent = t.btnSupport;
       document.getElementById('txt-site-title').textContent = t.siteTitle;
       document.getElementById('txt-credit-dev').textContent = t.creditDev;
       document.getElementById('txt-filter-label').textContent = t.filterLabel;
