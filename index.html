@@ -426,6 +426,13 @@
       padding-top: 6px;
       border-top: 1px dashed var(--border);
     }
+    /* Dans une popup Leaflet, le menu s'ouvre vers le haut pour être immédiatement visible */
+    .popup-content .cal-menu {
+      top: auto;
+      bottom: 100%;
+      margin-top: 0;
+      margin-bottom: 6px;
+    }
     .popup-cal-btn {
       font-size: 0.74rem;
       font-weight: 600;
@@ -812,7 +819,13 @@
       document.querySelectorAll('.cal-menu.show').forEach(m => {
         if (m !== menu) m.classList.remove('show');
       });
-      menu.classList.toggle('show');
+      const isOpening = menu.classList.toggle('show');
+      if (isOpening) {
+        // S'assure que le menu est bien visible dans la zone de scroll de la popup
+        setTimeout(() => {
+          menu.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 20);
+      }
     }
 
     document.addEventListener('click', (e) => {
