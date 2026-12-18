@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
   <!-- Leaflet MarkerCluster CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/MarkerCluster.Default.css" />
 
   <!-- FullCalendar CSS & JS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" />
@@ -349,7 +349,7 @@
       object-fit: contain;
     }
 
-    .card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+    .card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); align-items: center; }
     .btn-card-action {
       font-size: 0.75rem;
       font-weight: 600;
@@ -363,8 +363,50 @@
       gap: 4px;
       cursor: pointer;
       border: 1px solid var(--border);
+      font-family: inherit;
     }
     .btn-card-action:hover { background: #e2e8f0; }
+
+    /* Menu déroulant Calendrier (Fiches & Popups) */
+    .cal-dropdown {
+      position: relative;
+      display: inline-block;
+    }
+    .cal-menu {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      margin-top: 4px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+      min-width: 185px;
+      z-index: 1000;
+      overflow: hidden;
+    }
+    .cal-menu.show {
+      display: block;
+    }
+    .cal-menu a {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 500;
+      transition: background 0.15s;
+    }
+    .cal-menu a:hover {
+      background: #eff6ff;
+      color: var(--accent);
+    }
+    .cal-menu a + a {
+      border-top: 1px solid #f1f5f9;
+    }
 
     /* Popups Leaflet */
     .popup-content { font-family: inherit; font-size: 0.85rem; max-width: 280px; line-height: 1.4; }
@@ -388,21 +430,18 @@
       font-size: 0.74rem;
       font-weight: 600;
       text-decoration: none;
-      padding: 3px 7px;
+      padding: 4px 8px;
       border-radius: 4px;
       background: #eff6ff;
       color: var(--accent);
       border: 1px solid #bfdbfe;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
+      cursor: pointer;
+      font-family: inherit;
     }
-    .popup-cal-btn.ics {
-      background: #f1f5f9;
-      color: var(--text);
-      border-color: var(--border);
-    }
-    .popup-cal-btn:hover { opacity: 0.85; }
+    .popup-cal-btn:hover { opacity: 0.88; }
 
     /* Styles des clusters régionaux */
     .region-cluster-wrapper {
@@ -683,8 +722,9 @@
         mailSub: "Transmettre vos informations à bgruberca@gmail.com",
         labelTo: "au",
         feeTBD: "Tarif à venir",
-        labelCalGoogle: "📅 Google Agenda",
-        labelCalIcs: "📥 Apple / Outlook (.ics)",
+        labelAddToCal: "📅 Ajouter au calendrier ▾",
+        labelCalGoogle: "Google Agenda",
+        labelCalIcs: "Apple / Outlook (.ics)",
         labelShare: "🔗 Partager",
         labelLink: "Page officielle →",
         badgeReserved: "🔒 Date réservée",
@@ -732,8 +772,9 @@
         mailSub: "Send your flyer to bgruberca@gmail.com",
         labelTo: "to",
         feeTBD: "Fee TBD",
-        labelCalGoogle: "📅 Google Calendar",
-        labelCalIcs: "📥 Apple / Outlook (.ics)",
+        labelAddToCal: "📅 Add to calendar ▾",
+        labelCalGoogle: "Google Calendar",
+        labelCalIcs: "Apple / Outlook (.ics)",
         labelShare: "🔗 Share",
         labelLink: "Official Page →",
         badgeReserved: "🔒 Date Reserved",
@@ -763,6 +804,22 @@
     let markersMap = {};
     let calendar = null;
     let dataLoaded = false;
+
+    // Ouverture / fermeture du menu déroulant "Ajouter au calendrier"
+    function toggleCalMenu(event, btn) {
+      event.stopPropagation();
+      const menu = btn.nextElementSibling;
+      document.querySelectorAll('.cal-menu.show').forEach(m => {
+        if (m !== menu) m.classList.remove('show');
+      });
+      menu.classList.toggle('show');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.cal-dropdown')) {
+        document.querySelectorAll('.cal-menu.show').forEach(m => m.classList.remove('show'));
+      }
+    });
 
     // Normalise les chaînes pour comparer sans tenir compte des accents ni des majuscules
     function normalizeText(str) {
@@ -1508,9 +1565,14 @@
         ${posterUrl ? `<div class="card-poster"><a href="${posterUrl}" target="_blank" rel="noopener"><img src="${posterUrl}" alt="Affiche"></a></div>` : ''}
         
         <div class="card-actions">
-          <button class="btn-card-action" onclick="copySeminarLink('${idEvent}')">${t.labelShare}</button>
-          <a class="btn-card-action" href="${formatGoogleCalendarUrl(item)}" target="_blank" rel="noopener">${t.labelCalGoogle}</a>
-          <a class="btn-card-action" href="${icsUri}" download="${idEvent}.ics">${t.labelCalIcs}</a>
+          <button type="button" class="btn-card-action" onclick="copySeminarLink('${idEvent}')">${t.labelShare}</button>
+          <div class="cal-dropdown">
+            <button type="button" class="btn-card-action" onclick="toggleCalMenu(event, this)">${t.labelAddToCal}</button>
+            <div class="cal-menu">
+              <a href="${formatGoogleCalendarUrl(item)}" target="_blank" rel="noopener">📅 ${t.labelCalGoogle}</a>
+              <a href="${icsUri}" download="${idEvent}.ics">📥 ${t.labelCalIcs}</a>
+            </div>
+          </div>
           ${item['Lien Inscription / Web'] ? `<a class="btn-card-action" href="${item['Lien Inscription / Web']}" target="_blank" rel="noopener" style="color:var(--accent);">${t.labelLink}</a>` : ''}
         </div>
       `;
@@ -1650,8 +1712,13 @@
               ${posterUrl ? `<div class="popup-poster"><a href="${posterUrl}" target="_blank" rel="noopener"><img src="${posterUrl}" alt="Affiche" onload="if(map){map.eachLayer(function(l){if(l.getPopup&&l.isPopupOpen())l.getPopup().update();});}"></a></div>` : ''}
               ${!itemReserved ? `
                 <div class="popup-cal-actions">
-                  <a class="popup-cal-btn" href="${formatGoogleCalendarUrl(item)}" target="_blank" rel="noopener">${t.labelCalGoogle}</a>
-                  <a class="popup-cal-btn ics" href="${icsUri}" download="${idEvent}.ics">${t.labelCalIcs}</a>
+                  <div class="cal-dropdown">
+                    <button type="button" class="popup-cal-btn" onclick="toggleCalMenu(event, this)">${t.labelAddToCal}</button>
+                    <div class="cal-menu">
+                      <a href="${formatGoogleCalendarUrl(item)}" target="_blank" rel="noopener">📅 ${t.labelCalGoogle}</a>
+                      <a href="${icsUri}" download="${idEvent}.ics">📥 ${t.labelCalIcs}</a>
+                    </div>
+                  </div>
                 </div>
               ` : ''}
             </div>
@@ -1659,7 +1726,7 @@
 
           markersMap[ev.cardSidebar.idEvent] = { marker, lat, lng };
           ev.cardSidebar.card.onclick = (e) => {
-            if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A' || e.target.tagName === 'IMG') return;
+            if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A' || e.target.tagName === 'IMG' || e.target.closest('.cal-dropdown')) return;
             markersLayer.zoomToShowLayer(marker, () => {
               marker.openPopup();
             });
