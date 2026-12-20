@@ -63,7 +63,22 @@
     .header-credit { font-size: 0.78rem; color: var(--text-muted); }
     .header-credit strong { color: var(--text-muted); font-weight: 600; }
     
-    .header-right { display: flex; align-items: center; gap: 10px; }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+
+    /* Bouton À propos */
+    .about-btn {
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .about-btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
 
     /* Bouton Buy Me a Coffee */
     .bmc-btn {
@@ -275,8 +290,9 @@
     }
     .toggle-btn.active { background: #fff; color: var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 
-    /* Modale de proposition */
-    #modal-proposer {
+    /* Modales (Proposer + À propos) */
+    #modal-proposer,
+    #modal-about {
       display: none;
       position: fixed;
       inset: 0;
@@ -285,16 +301,38 @@
       align-items: center;
       justify-content: center;
       backdrop-filter: blur(2px);
+      padding: 16px;
     }
     .modal-box {
       background: #ffffff;
-      width: 90%;
+      width: 100%;
       max-width: 480px;
+      max-height: 85vh;
+      overflow-y: auto;
       border-radius: 12px;
       padding: 24px;
       position: relative;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
     }
-    .modal-close { position: absolute; top: 14px; right: 14px; border: none; background: transparent; font-size: 1.4rem; cursor: pointer; color: var(--text-muted); }
+    .modal-box.about-box {
+      max-width: 600px;
+      line-height: 1.55;
+    }
+    .modal-box p {
+      font-size: 0.88rem;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .modal-box p:last-child {
+      margin-bottom: 0;
+    }
+    .modal-divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 18px 0;
+    }
+    .modal-close { position: absolute; top: 14px; right: 14px; border: none; background: transparent; font-size: 1.4rem; cursor: pointer; color: var(--text-muted); line-height: 1; }
+    .modal-close:hover { color: var(--primary); }
     .option-card {
       display: flex;
       align-items: center;
@@ -540,7 +578,7 @@
       header { padding: 8px 12px; }
       .header-main h1 { font-size: 0.95rem; }
       .header-credit { font-size: 0.72rem; }
-      .bmc-btn { padding: 4px 8px; font-size: 0.75rem; }
+      .about-btn, .bmc-btn, .lang-btn { padding: 4px 8px; font-size: 0.74rem; }
       #filter-bar { padding: 8px 10px; gap: 6px; }
       #filter-bar > label:first-child { display: none; }
       #filter-country, .searchable-wrapper {
@@ -573,12 +611,38 @@
     </div>
 
     <div class="header-right">
+      <button type="button" id="about-btn" class="about-btn" onclick="openAboutModal()">
+        ℹ️ À propos
+      </button>
       <a id="bmc-btn" class="bmc-btn" href="https://buymeacoffee.com/aikidoseminarmap" target="_blank" rel="noopener noreferrer">
         ☕ Soutenir
       </a>
       <button id="lang-btn" class="lang-btn" onclick="toggleLanguage()">EN</button>
     </div>
   </header>
+
+  <!-- Modale À propos / About -->
+  <div id="modal-about" aria-hidden="true">
+    <div class="modal-box about-box" role="dialog" aria-labelledby="about-modal-title">
+      <button class="modal-close" onclick="closeAboutModal()" aria-label="Fermer / Close">&times;</button>
+
+      <div>
+        <h2 id="about-modal-title" style="font-size: 1.15rem; color: var(--primary); margin-bottom: 10px;">À propos d'Aikido Seminar Map</h2>
+        <p><strong>Aikido Seminar Map</strong> est une carte interactive indépendante et gratuite dédiée au recensement des stages d'Aïkido à travers le monde, toutes écoles et fédérations confondues.</p>
+        <p>Ce site est fait par un pratiquant, pour les pratiquants, afin de rendre accessibles davantage de stages et d'offrir à chacun l'occasion de progresser ensemble. Face à des informations souvent dispersées entre les sites de dojos, les réseaux sociaux et les affiches, l'objectif est de centraliser ces événements sur un outil unique et lisible.</p>
+        <p><strong>Contribuer :</strong> Vous organisez un stage ? Soumettez-le via le bouton <em>Proposer</em>. Chaque entrée est vérifiée avant publication. Le projet est maintenu bénévolement.</p>
+      </div>
+
+      <hr class="modal-divider">
+
+      <div>
+        <h2 style="font-size: 1.15rem; color: var(--primary); margin-bottom: 10px;">About Aikido Seminar Map</h2>
+        <p><strong>Aikido Seminar Map</strong> is an independent, free interactive map dedicated to listing Aikido seminars worldwide, across all styles and federations.</p>
+        <p>This site is built by a practitioner, for practitioners, to make more seminars accessible and give everyone the opportunity to progress together. Because event details are often scattered across dojo websites, social media, and flyers, the goal is to centralize them in a single, clear tool.</p>
+        <p><strong>Contribute:</strong> Organizing a seminar? Submit it using the <em>Submit</em> button. Every entry is reviewed before publication. The project is maintained on a volunteer basis.</p>
+      </div>
+    </div>
+  </div>
 
   <!-- Modale proposition -->
   <div id="modal-proposer">
@@ -726,6 +790,7 @@
       fr: {
         siteTitle: "Carte aikido stages",
         creditDev: "Développé par",
+        btnAbout: "ℹ️ À propos",
         btnSupport: "☕ Soutenir",
         filterLabel: "Filtrer :",
         allMonths: "Tous",
@@ -777,6 +842,7 @@
       en: {
         siteTitle: "Carte aikido stages",
         creditDev: "Developed by",
+        btnAbout: "ℹ️ About",
         btnSupport: "☕ Support",
         filterLabel: "Filter:",
         allMonths: "All",
@@ -840,6 +906,33 @@
     let markersMap = {};
     let calendar = null;
     let dataLoaded = false;
+
+    function openAboutModal() {
+      const m = document.getElementById('modal-about');
+      m.style.display = 'flex';
+      m.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeAboutModal() {
+      const m = document.getElementById('modal-about');
+      m.style.display = 'none';
+      m.setAttribute('aria-hidden', 'true');
+    }
+
+    document.getElementById('modal-about').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('modal-about')) closeAboutModal();
+    });
+    document.getElementById('modal-proposer').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('modal-proposer')) {
+        document.getElementById('modal-proposer').style.display = 'none';
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeAboutModal();
+        document.getElementById('modal-proposer').style.display = 'none';
+      }
+    });
 
     function toggleCalMenu(event, btn) {
       event.stopPropagation();
@@ -1899,6 +1992,7 @@
       const t = i18n[currentLang];
 
       document.getElementById('lang-btn').textContent = currentLang === 'fr' ? 'EN' : 'FR';
+      document.getElementById('about-btn').textContent = t.btnAbout;
       document.getElementById('bmc-btn').textContent = t.btnSupport;
       document.getElementById('txt-site-title').textContent = t.siteTitle;
       document.getElementById('txt-credit-dev').textContent = t.creditDev;
